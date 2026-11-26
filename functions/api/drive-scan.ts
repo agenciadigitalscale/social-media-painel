@@ -1,6 +1,7 @@
 import { getAccessToken } from './_lib/google-auth'
 import { dispatchNotification } from './notifications'
 import { ensureColumn, ensureIndex } from './_lib/schema-guard'
+import { chaveCliente, clientesDesativados } from './_lib/desativados'
 
 interface Env {
   DB: D1Database
@@ -213,9 +214,14 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
     return new Response(JSON.stringify({ error: `Auth failed: ${msg}` }), { status: 500, headers: CORS })
   }
 
-  const { results: folders } = await env.DB.prepare(
+  const { results: todasAsPastas } = await env.DB.prepare(
     'SELECT client_name, folder_id, last_scanned_at FROM drive_folders WHERE is_active = 1',
   ).all<DriveFolder>()
+  // Cliente desativado no painel (sm_clientes_desativados): a pasta dele não é
+  // varrida — senão a equipe seguiria recebendo aviso de arquivo de quem saiu.
+  // Ativar de novo volta a varrer, sem mexer na tabela.
+  const desativados = await clientesDesativados(env.DB)
+  const folders = todasAsPastas.filter(f => !desativados.has(chaveCliente(f.client_name)))
 
   /**
    * Só na PRIMEIRA varredura de uma pasta: sem presença anterior, "tudo que está

@@ -46,6 +46,7 @@ import { clientesComConteudoNoMes, clientesRemovidos, conferirClientes, nomeClie
 import { ARCHIVED_CLIENTS } from '../lib/clientRoster'
 import ConferenciaClientes from './clientes/ConferenciaClientes'
 import ClientesRemovidos from './clientes/ClientesRemovidos'
+import ClientesDesativados from './clientes/ClientesDesativados'
 import PadraoDialog from './calendario/PadraoDialog'
 import VisaoOperacional from './clientes/VisaoOperacional'
 import { InicialCliente, NovoClienteDialog, EditarClienteDialog, RemoverClienteDialog, type NovoCliente } from './clientes/CadastroCliente'
@@ -76,6 +77,11 @@ interface Props {
   onStartNewMonth: (year: number, month: number) => void
   onAddClient: (client: Client) => void
   onDeleteClient: (clientName: string) => void
+  /** Clientes desativados (somem do painel inteiro) — lib/clientesDesativados. */
+  desativados?: string[]
+  podeDesativar?: boolean
+  onDesativar?: (clientName: string) => void
+  onAtivar?: (clientName: string) => void
   onRemoveRoteiro: (clientName: string, id: string) => void
   onRedistribute: (clientName: string, year: number, month: number) => void
   onClearDistribution: (clientName: string, year: number, month: number) => void
@@ -95,6 +101,7 @@ interface Props {
 export default function ClientsTab({
   items, states, roteiros, clientFolders, clientColors, allClients: clientesDoCadastro,
   onAddRoteiro, onAddManyRoteiros, onBulkCreate, onDistributeAll, onStartNewMonth, onAddClient, onDeleteClient,
+  desativados = [], podeDesativar = false, onDesativar, onAtivar,
   onRemoveRoteiro, onRedistribute, onClearDistribution, onSetClientFolder, onClientFocus,
   onStatusChange, onBulkSendToClient,
   clientPhones, onSetClientPhone,
@@ -461,6 +468,8 @@ export default function ClientsTab({
       <ConferenciaClientes conferencia={conferencia} nomeDe={id => nomeCliente(id, carteira)} />
       <ClientesRemovidos removidos={clientesRemovidos(clientesDoCadastro.map(c => c.name), carteira, new Date())}
         onVoltar={id => { const next = voltarParaCarteira(carteira, id); setCarteira(next); salvarCarteira(next) }} />
+      <ClientesDesativados desativados={desativados} nomeDe={id => nomeCliente(id, carteira)}
+        podeAtivar={podeDesativar && !!onAtivar} onAtivar={id => onAtivar?.(id)} />
 
       {layoutView === 'visao' && (<>
         <Typography sx={{ fontSize: { xs: '0.66rem', xl: '0.72rem' }, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: DS.accent }}>
@@ -1247,6 +1256,22 @@ export default function ClientsTab({
               <Typography sx={{ fontSize: '0.58rem', color: 'rgba(239,68,68,0.5)' }}>Escolhe o mês · o histórico fica</Typography>
             </Box>
           </MenuItem>,
+          podeDesativar && onDesativar && (
+            <MenuItem key="desativar" onClick={() => {
+              const id = clientOptionsName
+              const nome = carteira[id]?.nome ?? id
+              setClientOptionsAnchor(null); setClientOptionsName(null)
+              if (window.confirm(`Desativar "${nome}"?
+
+O cliente e TODOS os conteúdos dele somem do painel (Produções, Calendário, Agendamento, Meu Dia…). Nada é apagado: em Clientes → "Clientes desativados" dá para ativar de novo.`)) onDesativar(id)
+            }} sx={{ gap: 1.2, fontSize: '0.72rem', py: 0.9 }}>
+              <Box sx={{ width: 15, textAlign: 'center', color: DS.red }}>⏻</Box>
+              <Box>
+                <Typography sx={{ fontSize: '0.72rem', color: DS.red }}>Desativar cliente</Typography>
+                <Typography sx={{ fontSize: '0.58rem', color: 'rgba(239,68,68,0.5)' }}>Some de todo o painel · dá para ativar depois</Typography>
+              </Box>
+            </MenuItem>
+          ),
         ]}
       </Menu>
 

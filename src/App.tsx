@@ -60,6 +60,7 @@ import { MANUAIS_KEY, EXCLUIR_KEY } from './lib/producaoEditor'
 import { AJUSTE_MANUAL_KEY } from './lib/designerProducao'
 import { PADRAO_KEY, EVENTO_PADRAO } from './lib/padraoEditorial'
 import { ETIQUETAS_KEY } from './lib/etiquetas'
+import { DESATIVADOS_KEY, carregarDesativados, salvarDesativados, mesclarDesativados, nomesDesativados, marcarDesativado, type DesativadosStore } from './lib/clientesDesativados'
 import { PREF_MES_KEY, CARTEIRA_KEY, ORDEM_KEY, carregarCarteira } from './lib/planejamentoMes'
 import { CAPACIDADE_KEY, STATUS_NA_FILA, carregarCapacidade, reordenarEntregas, type Capacidade } from './lib/datasEntrega'
 import type { EdicaoConteudo } from './components/calendario/EditarConteudoPainel'
@@ -353,6 +354,9 @@ export default function App() {
   const [clientFolders, setClientFolders] = useState<Record<string, string>>(loadClientFolders)
   const [extraClients, setExtraClients] = useState(loadExtraClients)
   const [hiddenClients, setHiddenClients] = useState<string[]>(loadHiddenClients)
+  const [desativados, setDesativados] = useState<DesativadosStore>(carregarDesativados)
+  // Fora do painel = ocultos antigos + desativados (lib/clientesDesativados). Tudo deles some.
+  const foraDoPainel = useMemo(() => [...hiddenClients, ...nomesDesativados(desativados)], [hiddenClients, desativados])
   const [storedClientColors, setClientColorsState] = useState<Record<string, string>>(loadClientColors)
   // Cor salva antes da identidade laranja (roxo, azul…) aparece em laranja; o
   // dado salvo não muda. Toda a tela recebe `clientColors` já traduzido.
@@ -466,7 +470,7 @@ export default function App() {
   const lastPullRef    = useRef<string | null>(null)
 
   // Clientes ativos: base + criados pela tela, sem ocultos e sem arquivados (lib/clientRoster).
-  const allClients = useMemo(() => buildRoster(CLIENTS, extraClients, hiddenClients), [extraClients, hiddenClients])
+  const allClients = useMemo(() => buildRoster(CLIENTS, extraClients, foraDoPainel), [extraClients, foraDoPainel])
 
   // ── Desfazer/Refazer universal (Ctrl+Z / Ctrl+Shift+Z) ─
   // Snapshot de todo estado editável pelo usuário. Cada ação (arrastar card, editar,
@@ -674,6 +678,15 @@ export default function App() {
             break
           // Esteira de roteiros do mês (aba 37): sem este ramo, o card movido num
           // aparelho nunca chegaria ao outro.
+          // Clientes desativados: une com o local pela ação mais nova (desativar/ativar
+          // feito aqui e ainda não enviado não pode ser desfeito pelo servidor).
+          case DESATIVADOS_KEY: {
+            const remoto = (parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}) as DesativadosStore
+            const unido = mesclarDesativados(carregarDesativados(), remoto)
+            localStorage.setItem(key, JSON.stringify(unido))
+            setDesativados(unido)
+            break
+          }
           case ESTEIRA_ROTEIROS_KEY:
             localStorage.setItem(key, value)
             window.dispatchEvent(new Event(EVENTO_ESTEIRA_ROTEIROS))
@@ -998,7 +1011,7 @@ export default function App() {
   const allItems = useMemo((): ContentItem[] => {
     // Posts de cliente oculto/arquivado saem de TODAS as telas — antes só o
     // Calendário filtrava. Nada é apagado: reativar o cliente traz tudo de volta.
-    const inactive = inactiveClientKeys(hiddenClients)
+    const inactive = inactiveClientKeys(foraDoPainel)
     // Editor e Designer só enxergam os cards atribuídos a eles (lib/access). O
     // servidor já não manda o estado dos cards alheios; este filtro tira também
     // os cards SEMEADOS, que vêm no código do app. Gaveta e atribuição chegam
@@ -1020,7 +1033,7 @@ export default function App() {
         }
       })
   // eslint-disable-next-line react-hooks/exhaustive-deps -- pesqSyncVersion: sinal de gaveta/atribuição nova
-  }, [customItems, deletedSet, editedItems, hiddenClients, currentUser, states, pesqSyncVersion])
+  }, [customItems, deletedSet, editedItems, foraDoPainel, currentUser, states, pesqSyncVersion])
 
   /**
    * Os itens para CONTAR produção (2026-09-29). Iguais ao `allItems` — mesma
@@ -2547,6 +2560,15 @@ export default function App() {
     })
   }, [])
 
+  // ── Desativar / ativar cliente (some de todo o painel; nada é apagado) ──
+  const mudarAtivacao = useCallback((ids: string[], desativar: boolean) => {
+    setDesativados(prev => {
+      const next = marcarDesativado(mesclarDesativados(prev, carregarDesativados()), ids, desativar, currentUser ?? undefined, Date.now())
+      salvarDesativados(next)
+      return next
+    })
+  }, [currentUser])
+
   // ── Distribuir todos os clientes de uma vez ───────────
 
   const distributeAll = useCallback((year: number, month: number) => {
@@ -3121,7 +3143,7 @@ export default function App() {
       case 3:  return <KanbanTab   items={allItems} states={states} onStatusChange={setStatus} onDelete={deleteItem} onEdit={editItem} onUpdateState={updateItem} onAddItem={addItem} allClients={allClients} onSendToClient={sendToClientNow} onBulkSendToClient={handleBulkSendToClient} clientColors={clientColors} clientPhones={clientPhones} />
       case 4:  return <ProducaoTab semVisaoEquipe={!isSocio(currentUser)} items={allItems} states={states} onStatusChange={setStatus} onDelete={deleteItem} onEdit={editItem} onUpdateState={updateItem} onAddItem={addItem} onDuplicate={duplicateItem} allClients={allClients} onSendToClient={sendToClientNow} onSendToReview={handleSendToReview} onAutoDetected={handleAutoDetected} onReviewNotify={handleReviewNotify} onAppendHistory={appendHistory} boardRequest={producaoBoard} onBoardRequestDone={clearProducaoBoard} publishFolders={publishFolders} onBulkSendToClient={handleBulkSendToClient} onRemindClient={handleRemindClient} clientColors={clientColors} clientHashtags={clientHashtags} captionTemplates={captionTemplates} onSaveHashtags={setClientHashtags} onSaveTemplates={setCaptionTemplates} currentUser={currentUser} roteiros={roteiros} clientFolders={clientFolders} onUpdateRoteiro={updateRoteiro} onImportRoteiroBatch={importRoteiroBatch} onDeleteManyRoteiros={deleteManyRoteiros} onAddRoteiro={addRoteiroAndDistribute} onAddManyRoteiros={(cn, list, y, m) => addManyRoteirosAndDistribute(cn, list, y, m)} />
       case 5:  return <CalendarTab items={filteredItems} states={states} now={now} onStatusChange={setStatus} onUpdate={updateItem} onDelete={deleteItem} onEdit={editItem} onDuplicate={duplicateItem} clientColors={clientColors} clientHashtags={clientHashtags} onSaveHashtags={setClientHashtags} onReschedule={rescheduleItem} onAddItem={addItem} allClients={allClients} />
-      case 6:  return <ClientsTab  items={allItems} states={states} roteiros={roteiros} clientFolders={clientFolders} clientColors={clientColors} allClients={allClients} onAddRoteiro={addRoteiroAndDistribute} onAddManyRoteiros={addManyRoteirosAndDistribute} onBulkCreate={createAndDistributeMany} onDistributeAll={distributeAll} onStartNewMonth={startNewMonth} onAddClient={addClient} onDeleteClient={deleteClient} onRemoveRoteiro={removeRoteiroAndRedistribute} onRedistribute={redistributeClient} onClearDistribution={clearDistribution} onSetClientFolder={setClientFolder} onSetClientColor={setClientColor} onClientFocus={setFocusClient} onStatusChange={setStatus} onBulkSendToClient={handleBulkSendToClient} clientPhones={clientPhones} onSetClientPhone={setClientPhone} clientGroups={clientGroups} onSetClientGroup={setClientGroup} publishFolders={publishFolders} onSetPublishFolder={setPublishFolder} />
+      case 6:  return <ClientsTab  items={allItems} states={states} roteiros={roteiros} clientFolders={clientFolders} clientColors={clientColors} allClients={allClients} onAddRoteiro={addRoteiroAndDistribute} onAddManyRoteiros={addManyRoteirosAndDistribute} onBulkCreate={createAndDistributeMany} onDistributeAll={distributeAll} onStartNewMonth={startNewMonth} onAddClient={addClient} onDeleteClient={deleteClient} desativados={nomesDesativados(desativados)} podeDesativar={isSocio(currentUser)} onDesativar={id => mudarAtivacao([id], true)} onAtivar={id => mudarAtivacao([id], false)} onRemoveRoteiro={removeRoteiroAndRedistribute} onRedistribute={redistributeClient} onClearDistribution={clearDistribution} onSetClientFolder={setClientFolder} onSetClientColor={setClientColor} onClientFocus={setFocusClient} onStatusChange={setStatus} onBulkSendToClient={handleBulkSendToClient} clientPhones={clientPhones} onSetClientPhone={setClientPhone} clientGroups={clientGroups} onSetClientGroup={setClientGroup} publishFolders={publishFolders} onSetPublishFolder={setPublishFolder} />
       case 7:
         // Dashboard por cargo (2026-09-28): sócio vê a operação inteira; Social
         // Media, o Resumo sem visão de equipe; quem produz, o dashboard PRÓPRIO.

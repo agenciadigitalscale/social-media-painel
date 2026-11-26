@@ -164,6 +164,8 @@ export const SYNC_KEYS = [
   // Base global de etiquetas (nome + cor) — 2026-10-06.
   'sm_etiquetas',
   'sm_esteira_roteiros',
+  // Clientes desativados (2026-11-26) — ramo próprio no applyRemoteSync (mescla pela ação mais nova).
+  'sm_clientes_desativados',
 ] as const
 
 export type SyncKey = (typeof SYNC_KEYS)[number]

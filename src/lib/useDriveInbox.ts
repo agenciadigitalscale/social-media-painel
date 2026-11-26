@@ -5,6 +5,9 @@ import {
   type InboxStateMap,
 } from './driveInbox'
 import { reconcileMediaLinksFromDrive, type DrivePresence, type DriveVideoRow } from './mediaLinks'
+import { clientKey, inactiveClientKeys } from './clientRoster'
+import { carregarDesativados, nomesDesativados } from './clientesDesativados'
+import { loadHiddenClients } from './storage'
 
 export interface DriveVideo extends DriveVideoRow {
   file_size_bytes: number | null
@@ -71,11 +74,14 @@ export function refreshDriveInbox(): Promise<void> {
       const res = await fetch('/api/drive-videos?status=all')
       if (!res.ok) throw new Error(`drive-videos ${res.status}`)
       const data = await res.json() as DriveVideosResponse
-      const fresh = data.videos ?? []
+      const todos = data.videos ?? []
+      // Cliente desativado/oculto: os arquivos dele não entram na Inbox nem no aviso.
+      const fora = inactiveClientKeys([...loadHiddenClients(), ...nomesDesativados(carregarDesativados())])
+      const fresh = todos.filter(v => !fora.has(clientKey(v.client_name)))
       lastError = null
       snapshot = { videos: fresh, loading: false }
       emit()
-      reconcileMediaLinksFromDrive(fresh, data.presence ?? null, itemClient)
+      reconcileMediaLinksFromDrive(todos, data.presence ?? null, itemClient)
 
       // Aviso uma única vez por arquivo novo — depois ele vive no contador.
       const state = getInboxState()
