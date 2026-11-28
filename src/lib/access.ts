@@ -46,7 +46,8 @@ export const CARGO_DO_USUARIO: Readonly<Record<string, Cargo>> = {
  * no servidor. Continua no time: os cards, a gaveta e as entregas seguem dele.
  * Para liberar, tirar daqui e publicar.
  */
-export const ACESSO_BLOQUEADO: ReadonlySet<string> = new Set(['kaique'])
+// 2026-11-28: Matheus Prado (pradox) e Geovana Kerges (kerges), pedido do dono.
+export const ACESSO_BLOQUEADO: ReadonlySet<string> = new Set(['kaique', 'pradox', 'kerges'])
 
 export function acessoBloqueado(user: string | null | undefined): boolean {
   return !!user && ACESSO_BLOQUEADO.has(user.toLowerCase().trim())

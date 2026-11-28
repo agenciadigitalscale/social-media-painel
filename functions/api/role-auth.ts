@@ -81,6 +81,9 @@ async function verifyAdmin(adminPassword: string | undefined, env: Env): Promise
   if (!adminPassword) return false
 
   for (const { role, hash } of admins) {
+    // Sócio com acesso bloqueado não autoriza mais nada com a senha dele. Ele
+    // continua contando no "admins.length" acima, para não reabrir o bootstrap.
+    if (acessoBloqueado(role)) continue
     if ((await hashPassword(adminPassword, role)) === hash) return true
   }
   return false

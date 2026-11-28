@@ -117,7 +117,7 @@ describe('set/remove — senha de administrador é conferida no SERVIDOR', () =>
   // testes abaixo passariam pelo motivo errado.
 
   it('senha do Kaique (editor) NÃO vale mais como senha de admin', async () => {
-    const db  = makeDB([{ role: 'emanuelly', hash: await hashFor('senha-do-emanuelly', 'emanuelly') }, { role: 'pradox', hash: await hashFor('senha-do-pradox', 'pradox') }])
+    const db  = makeDB([{ role: 'emanuelly', hash: await hashFor('senha-do-emanuelly', 'emanuelly') }, { role: 'testa', hash: await hashFor('senha-do-testa', 'testa') }])
     const res = await post({ action: 'set', role: 'emanuelly', password: 'nova', adminPassword: 'senha-do-emanuelly' }, db)
 
     expect((await res.json() as { ok: boolean }).ok).toBe(false)
@@ -125,14 +125,14 @@ describe('set/remove — senha de administrador é conferida no SERVIDOR', () =>
 
   it('ALTERAR senha existente sem admin é recusado', async () => {
     // emanuelly JÁ tem senha → trocar exige admin (self-claim só vale no 1º acesso)
-    const db  = makeDB([{ role: 'emanuelly', hash: await hashFor('senha-do-emanuelly', 'emanuelly') }, { role: 'pradox', hash: await hashFor('senha-do-pradox', 'pradox') }])
+    const db  = makeDB([{ role: 'emanuelly', hash: await hashFor('senha-do-emanuelly', 'emanuelly') }, { role: 'testa', hash: await hashFor('senha-do-testa', 'testa') }])
     const res = await post({ action: 'set', role: 'emanuelly', password: 'nova' }, db)
 
     expect((await res.json() as { ok: boolean }).ok).toBe(false)
   })
 
   it('ALTERAR senha existente com admin errado é recusado', async () => {
-    const db  = makeDB([{ role: 'emanuelly', hash: await hashFor('senha-do-emanuelly', 'emanuelly') }, { role: 'pradox', hash: await hashFor('senha-do-pradox', 'pradox') }])
+    const db  = makeDB([{ role: 'emanuelly', hash: await hashFor('senha-do-emanuelly', 'emanuelly') }, { role: 'testa', hash: await hashFor('senha-do-testa', 'testa') }])
     const res = await post({ action: 'set', role: 'emanuelly', password: 'nova', adminPassword: 'chute' }, db)
 
     expect((await res.json() as { ok: boolean }).ok).toBe(false)
@@ -140,29 +140,29 @@ describe('set/remove — senha de administrador é conferida no SERVIDOR', () =>
 
   it('PRIMEIRO acesso: cargo SEM senha define a própria, sem admin (self-claim)', async () => {
     // jhones ainda não tem senha → o próprio dono cria a dele sem senha de admin
-    const db  = makeDB([{ role: 'emanuelly', hash: await hashFor('senha-do-emanuelly', 'emanuelly') }, { role: 'pradox', hash: await hashFor('senha-do-pradox', 'pradox') }])
+    const db  = makeDB([{ role: 'emanuelly', hash: await hashFor('senha-do-emanuelly', 'emanuelly') }, { role: 'testa', hash: await hashFor('senha-do-testa', 'testa') }])
     const res = await post({ action: 'set', role: 'jhones', password: 'minha' }, db)
 
     expect((await res.json() as { ok: boolean }).ok).toBe(true)
   })
 
   it('senha de admin correta é aceita', async () => {
-    const db  = makeDB([{ role: 'emanuelly', hash: await hashFor('senha-do-emanuelly', 'emanuelly') }, { role: 'pradox', hash: await hashFor('senha-do-pradox', 'pradox') }])
-    const res = await post({ action: 'set', role: 'jhones', password: 'nova', adminPassword: 'senha-do-pradox' }, db)
+    const db  = makeDB([{ role: 'emanuelly', hash: await hashFor('senha-do-emanuelly', 'emanuelly') }, { role: 'testa', hash: await hashFor('senha-do-testa', 'testa') }])
+    const res = await post({ action: 'set', role: 'jhones', password: 'nova', adminPassword: 'senha-do-testa' }, db)
 
     expect((await res.json() as { ok: boolean }).ok).toBe(true)
   })
 
   it('`set` em cargo fora da equipe é recusado — não se cria credencial órfã', async () => {
-    const db  = makeDB([{ role: 'emanuelly', hash: await hashFor('senha-do-emanuelly', 'emanuelly') }, { role: 'pradox', hash: await hashFor('senha-do-pradox', 'pradox') }])
-    const res = await post({ action: 'set', role: 'estranho', password: 'x', adminPassword: 'senha-do-pradox' }, db)
+    const db  = makeDB([{ role: 'emanuelly', hash: await hashFor('senha-do-emanuelly', 'emanuelly') }, { role: 'testa', hash: await hashFor('senha-do-testa', 'testa') }])
+    const res = await post({ action: 'set', role: 'estranho', password: 'x', adminPassword: 'senha-do-testa' }, db)
 
     expect((await res.json() as { ok: boolean }).ok).toBe(false)
   })
 
   it('`remove` aceita cargo FORA da lista — é assim que se limpa uma órfã', async () => {
-    const db  = makeDB([{ role: 'emanuelly', hash: await hashFor('senha-do-emanuelly', 'emanuelly') }, { role: 'pradox', hash: await hashFor('senha-do-pradox', 'pradox') }])
-    const res = await post({ action: 'remove', role: 'geovana', adminPassword: 'senha-do-pradox' }, db)
+    const db  = makeDB([{ role: 'emanuelly', hash: await hashFor('senha-do-emanuelly', 'emanuelly') }, { role: 'testa', hash: await hashFor('senha-do-testa', 'testa') }])
+    const res = await post({ action: 'remove', role: 'geovana', adminPassword: 'senha-do-testa' }, db)
 
     expect((await res.json() as { ok: boolean }).ok).toBe(true)
   })
@@ -172,6 +172,14 @@ describe('set/remove — senha de administrador é conferida no SERVIDOR', () =>
 
     expect((await res.json() as { ok: boolean }).ok).toBe(true)
   })
+  it('sócio com acesso bloqueado (caso Prado, 28/11) não autoriza com a senha dele — e não reabre o bootstrap', async () => {
+    const db  = makeDB([{ role: 'pradox', hash: await hashFor('senha-do-pradox', 'pradox') }, { role: 'jhones', hash: await hashFor('antiga', 'jhones') }])
+    const res = await post({ action: 'set', role: 'jhones', password: 'nova', adminPassword: 'senha-do-pradox' }, db)
+    expect((await res.json() as { ok: boolean }).ok).toBe(false)
+    const sem = await post({ action: 'set', role: 'jhones', password: 'nova' }, db)
+    expect((await sem.json() as { ok: boolean }).ok).toBe(false)
+  })
+
 })
 
 describe('verify — acesso bloqueado', () => {
