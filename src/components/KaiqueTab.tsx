@@ -223,7 +223,7 @@ export default function KaiqueTab({ items, states, allClients, now, onTabChange,
     const risky = radarAlerts.filter(a => a.type.startsWith('Cliente em risco'))
     if (risky.length > 0)
       recs.push({
-        id: 'risk', cta: 'Radar', tab: 21, critical: true,
+        id: 'risk', cta: 'Ver clientes', tab: 6, critical: true,
         title: risky.length === 1 ? `${risky[0].client} está em risco` : `${risky.length} clientes em risco`,
         reason: 'Health baixo — aja antes que vire cancelamento.',
       })
@@ -584,7 +584,7 @@ export default function KaiqueTab({ items, states, allClients, now, onTabChange,
             <Chip label={`${radarAlerts.length} alerta${radarAlerts.length > 1 ? 's' : ''}`} size="small"
               sx={{ fontSize: '0.55rem', height: 16, bgcolor: `${DS.red}18`, color: DS.red, border: `1px solid ${DS.red}35` }} />
             {onTabChange && (
-              <Chip label="Ver Radar" size="small" onClick={() => onTabChange(21)}
+              <Chip label="Ver clientes" size="small" onClick={() => onTabChange(6)}
                 sx={{ fontSize: '0.55rem', height: 16, cursor: 'pointer', bgcolor: 'rgba(247,247,245,0.05)', color: 'text.secondary', border: `1px solid ${DS.border}`, '&:hover': { color: DS.orange, borderColor: `${DS.orange}55` } }} />
             )}
           </Box>
@@ -606,7 +606,7 @@ export default function KaiqueTab({ items, states, allClients, now, onTabChange,
           </Box>
           {radarAlerts.length > 6 && (
             <Typography sx={{ fontSize: '0.58rem', color: DS.t3, mt: 0.8, textAlign: 'right' }}>
-              +{radarAlerts.length - 6} alertas no Radar
+              +{radarAlerts.length - 6} alertas
             </Typography>
           )}
         </Paper>

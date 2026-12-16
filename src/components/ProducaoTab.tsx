@@ -14,7 +14,7 @@ import { snapCenterToCursor } from '@dnd-kit/modifiers'
 import {
   Box, Typography, Paper, Chip, Tooltip, Badge, Menu,
   Button, TextField, MenuItem, Dialog, DialogTitle, DialogContent, DialogActions,
-  ToggleButtonGroup, ToggleButton, IconButton, Drawer, Portal, Snackbar, Alert, Popover, useMediaQuery,
+  ToggleButtonGroup, ToggleButton, IconButton, Drawer, Autocomplete, Portal, Snackbar, Alert, Popover, useMediaQuery,
 } from '@mui/material'
 import ContentCard from './ContentCard'
 import EditItemDialog from './EditItemDialog'
@@ -45,7 +45,10 @@ import { useEsteira } from './producao/useEsteira'
 import { linkDoMaterial } from '../lib/linkMaterial'
 import { loadUploadTasks, type UploadTask } from './EditorMode'
 import { syncToCloud, forceSync, onSyncStatus } from '../lib/storage'
-import { nomeDoCliente } from '../lib/clientes'
+import { carregarCarteira } from '../lib/planejamentoMes'
+import { nomeDoCliente, resolverCliente } from '../lib/clientes'
+import { clienteForaDoPainel } from '../lib/clientesDesativados'
+import { ehApenasEntrega } from '../lib/finalidade'
 import EntreguesDoMesDialog, { useEntreguesDoMes } from './producao/EntreguesDoMesDialog'
 import { NAME_MAP } from '../lib/users'
 import { cargoDe, donoDoCard, isIsolado, isSocio, membrosDoCargo } from '../lib/access'
@@ -161,7 +164,7 @@ interface Props {
   onDelete?: (id: number) => void
   onEdit?: (id: number, patch: ItemEditPatch) => void
   onUpdateState?: (id: number, patch: Partial<ItemState>) => void
-  onAddItem?: (clientName: string, title: string, type: ContentType, date: Date, status: Status, responsible?: string, notes?: string, footageLink?: string, roteiroLink?: string, deliveryDate?: number, horaPostagem?: string) => number | void
+  onAddItem?: (clientName: string, title: string, type: ContentType, date: Date, status: Status, responsible?: string, notes?: string, footageLink?: string, roteiroLink?: string, deliveryDate?: number, horaPostagem?: string, apenasEntrega?: boolean) => number | void
   onDuplicate?: (id: number) => void
   allClients?: Client[]
   onSendToClient?: (itemId: number, clientName: string, isTraffic?: boolean) => void
@@ -462,6 +465,9 @@ export default function ProducaoTab({ items, states, onStatusChange, onDelete, o
     setSendConfirmItem(null); setSendIsTraffic(false)
   }
 
+  // Só a carteira ativa (o App já manda a lista filtrada).
+  const clientOptions = useMemo(() => (allClients ?? []).map(c => c.name).sort((a, b) => nomeDoCliente(a).localeCompare(nomeDoCliente(b), 'pt-BR')), [allClients])
+
   // ── Add dialog ────────────────────────────────────────────
   const [addOpen, setAddOpen]           = useState(false)
   const [addClient, setAddClient]       = useState('')
@@ -470,6 +476,8 @@ export default function ProducaoTab({ items, states, onStatusChange, onDelete, o
   const [addDate, setAddDate]           = useState(() => toLocalDateInput())
   const [addHora, setAddHora]           = useState('')
   const [addDeliveryDate, setAddDeliveryDate] = useState('')
+  /** "Apenas entrega": sem data de postagem e fora do Calendário (lib/finalidade). */
+  const [addSoEntrega, setAddSoEntrega] = useState(false)
   const [addStatus, setAddStatus]       = useState<Status>(0)
   const [addRotStatus, setAddRotStatus] = useState<RoteiroStatus>('ideia')
   const [addFootageLink, setAddFootageLink] = useState('')
@@ -488,6 +496,7 @@ export default function ProducaoTab({ items, states, onStatusChange, onDelete, o
     setAddDate(toLocalDateInput())
     setAddHora('')
     setAddDeliveryDate('')
+    setAddSoEntrega(false)
     setAddTitle('')
     setAddFootageLink('')
     setAddRoteiroLink('')
@@ -496,8 +505,12 @@ export default function ProducaoTab({ items, states, onStatusChange, onDelete, o
     setAddOpen(true)
   }
 
+  // Cliente avulso pode ser digitado — mas um desativado não: o card nasceria escondido.
+  const addClienteDesativado = addSoEntrega && subTab !== 4 && !!addClient.trim() && clienteForaDoPainel(resolverCliente(addClient, clientOptions, carregarCarteira()) ?? addClient)
+  const addPronto = !!addClient.trim() && !!addTitle.trim() && !addClienteDesativado && (!addSoEntrega || subTab === 4 || !!addDeliveryDate)
+
   const handleAddSubmit = () => {
-    if (!addClient || !addTitle.trim()) return
+    if (!addPronto) return
     // Board Roteiros (subTab 4): cria um Roteiro no mês selecionado, não um item de conteúdo
     if (subTab === 4) {
       if (!onAddRoteiro) return
@@ -518,7 +531,8 @@ export default function ProducaoTab({ items, states, onStatusChange, onDelete, o
     // O painel escolhido pode não ter membro do NAME_MAP (gaveta de freelancer),
     // então a atribuição é explícita pelo id do card — por isso o addItem devolve
     // o id. Marcar só o `responsible` não cobriria esse caso.
-    const novoId = onAddItem?.(addClient, addTitle.trim(), addType, new Date(addDate + 'T12:00:00'), addStatus, addResp || undefined, undefined, addFootageLink.trim() || undefined, addRoteiroLink.trim() || undefined, deliveryTs, !isIsolado(currentUser) && addHora ? addHora : undefined)
+    const cliente = addSoEntrega ? resolverCliente(addClient, clientOptions, carregarCarteira()) ?? addClient.trim() : addClient
+    const novoId = onAddItem?.(cliente, addTitle.trim(), addType, new Date((addSoEntrega ? addDeliveryDate : addDate) + 'T12:00:00'), addStatus, addResp || undefined, undefined, addFootageLink.trim() || undefined, addRoteiroLink.trim() || undefined, deliveryTs, !addSoEntrega && !isIsolado(currentUser) && addHora ? addHora : undefined, addSoEntrega || undefined)
     if (addResp && typeof novoId === 'number') {
       onUpdateState?.(novoId, { assignedEditor: addResp })
       // A gaveta da pessoa, se existir, recebe o card — é o que a "Minha
@@ -598,8 +612,6 @@ export default function ProducaoTab({ items, states, onStatusChange, onDelete, o
     bulkSelected.forEach(id => onDelete?.(id))
     setBulkSelected(new Set()); setBulkMode(false); setBulkDeleteConfirm(false)
   }
-
-  const clientOptions = useMemo(() => (allClients ?? []).map(c => c.name).sort(), [allClients])
 
   const activeCols = BOARDS[subTab].cols
 
@@ -1303,7 +1315,7 @@ export default function ProducaoTab({ items, states, onStatusChange, onDelete, o
                 </Box>
                 <TextField
                   select size="small" value={filterClient} onChange={e => setFilterClient(e.target.value)}
-                  SelectProps={{ renderValue: v => (v === 'all' ? 'Selecionar cliente' : String(v)) }}
+                  SelectProps={{ renderValue: v => (v === 'all' ? 'Selecionar cliente' : nomeDoCliente(String(v))) }}
                   sx={{ minWidth: { md: 170, lg: 190, xl: 220 }, ...TOOLBAR_FIELD_SX, '& .MuiInputBase-root': { ...TOOLBAR_FIELD_SX['& .MuiInputBase-root'], height: 28 } }}
                 >
                   <MenuItem value="all" sx={{ fontSize: '0.7rem' }}>Todos os clientes</MenuItem>
@@ -2171,7 +2183,7 @@ export default function ProducaoTab({ items, states, onStatusChange, onDelete, o
                 const st = states[item.i] ?? { status: item.s, title: '', link: '', caption: '', notes: '' }
                 const statusCfg = STATUS_CONFIG[st.status] ?? STATUS_CONFIG[0]
                 // Tabela de quem produz mostra a ENTREGA; a postagem é do Social.
-                const refData = isIsolado(currentUser) ? st.deliveryDate : item.dt
+                const refData = isIsolado(currentUser) || ehApenasEntrega(st) ? st.deliveryDate : item.dt
                 const dtMs = refData ? new Date(refData).setHours(0, 0, 0, 0) : NaN
                 const todayMs = new Date().setHours(0, 0, 0, 0)
                 const diffDays = Math.round((dtMs - todayMs) / 86400000)
@@ -2384,12 +2396,47 @@ export default function ProducaoTab({ items, states, onStatusChange, onDelete, o
           {/* Card novo com só o que a equipe usa (2026-09-29): cliente, tipo, nome,
               responsável, entrega, postagem, material e roteiro. Status nasce no
               começo do quadro (A fazer / Aprovado na Programação). */}
+          <Box>
+            <Typography variant="caption" sx={{ fontSize: '0.6rem', textTransform: 'uppercase', letterSpacing: 0.5, color: 'text.secondary', mb: 0.7, display: 'block' }}>
+              Finalidade
+            </Typography>
+            <ToggleButtonGroup exclusive value={addSoEntrega ? 'entrega' : 'postagem'} size="small" fullWidth onChange={(_, v) => {
+              if (!v) return
+              setAddSoEntrega(v === 'entrega')
+              // O campo livre trabalha com o NOME; a lista, com o id. Cliente avulso não
+              // passa para Postagem: postagem é só da carteira.
+              setAddClient(v === 'entrega' ? nomeDoCliente(addClient) : resolverCliente(addClient, clientOptions, carregarCarteira()) ?? '')
+            }}>
+              {([['postagem', 'Postagem'], ['entrega', 'Apenas entrega']] as const).map(([v, rotulo]) => (
+                <ToggleButton key={v} value={v} sx={{
+                  fontSize: { xs: '0.68rem', xl: '0.76rem' }, fontWeight: 700, py: 0.6,
+                  '&.Mui-selected': { color: DS.accent, bgcolor: `${DS.accent}18`, borderColor: `${DS.accent}50` },
+                }}>{rotulo}</ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+            <Typography sx={{ fontSize: { xs: '0.66rem', xl: '0.74rem' }, color: DS.t3, mt: 0.6 }}>
+              {addSoEntrega ? 'Só para entregar: não vai para o Calendário e não tem data de postagem.' : 'Vai ser publicado: aparece em Produções e no Calendário.'}
+            </Typography>
+          </Box>
+
+          {addSoEntrega ? (
+            <Autocomplete
+              freeSolo size="small" options={clientOptions} getOptionLabel={nomeDoCliente}
+              inputValue={addClient} onInputChange={(_, v) => setAddClient(v)}
+              slotProps={{ listbox: { sx: { fontSize: '0.78rem' } } }}
+              renderInput={params => (
+                <TextField {...params} label="Cliente" error={addClienteDesativado}
+                  helperText={addClienteDesativado ? 'Cliente desativado — reative em Clientes → Todos os clientes.' : 'Escolha da carteira ou digite o nome de um cliente avulso (não é cadastrado).'} />
+              )}
+            />
+          ) : (
           <TextField
             label="Cliente" size="small" fullWidth select autoFocus
             value={addClient} onChange={e => setAddClient(e.target.value)}
           >
             {clientOptions.map(c => <MenuItem key={c} value={c} sx={{ fontSize: '0.72rem' }}>{nomeDoCliente(c)}</MenuItem>)}
           </TextField>
+          )}
 
           <Box>
             <Typography variant="caption" sx={{ fontSize: '0.6rem', textTransform: 'uppercase', letterSpacing: 0.5, color: 'text.secondary', mb: 0.7, display: 'block' }}>
@@ -2428,14 +2475,14 @@ export default function ProducaoTab({ items, states, onStatusChange, onDelete, o
             ))}
           </TextField>
 
-          <Box sx={{ display: 'grid', gridTemplateColumns: isIsolado(currentUser) ? '1fr' : '1fr 1fr', gap: 1.5 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: addSoEntrega || isIsolado(currentUser) ? '1fr' : '1fr 1fr', gap: 1.5 }}>
             <TextField
-              label="Data de entrega" type="date" size="small" fullWidth
+              label="Data de entrega" required={addSoEntrega} type="date" size="small" fullWidth
               value={addDeliveryDate} onChange={e => setAddDeliveryDate(e.target.value)}
               slotProps={{ inputLabel: { shrink: true } }}
             />
             {/* Data de postagem é do Social — quem produz trabalha pela entrega. */}
-            {!isIsolado(currentUser) && (
+            {!addSoEntrega && !isIsolado(currentUser) && (
               <Box sx={{ display: 'flex', gap: 1 }}>
                 <TextField
                   label="Data de postagem" type="date" size="small" fullWidth
@@ -2610,7 +2657,7 @@ export default function ProducaoTab({ items, states, onStatusChange, onDelete, o
           <Button
             size="small" variant="contained"
             startIcon={<AddIcon sx={{ fontSize: 14 }} />}
-            disabled={!addClient || !addTitle.trim()}
+            disabled={!addPronto}
             onClick={handleAddSubmit}
             sx={{
               fontWeight: 700, px: 2,

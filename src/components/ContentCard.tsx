@@ -44,6 +44,7 @@ import { ClientContextStore, buildClientPrompt } from '../lib/clientContext'
 import { EventBus } from '../lib/events'
 import { isIsolado } from '../lib/access'
 import { nomeDoCliente } from '../lib/clientes'
+import { ehApenasEntrega } from '../lib/finalidade'
 
 const ResolveWithAIModal = lazy(() => import('./ResolveWithAIModal'))
 
@@ -275,7 +276,7 @@ export default function ContentCard({ item, state, now = new Date(), onStatusCha
 
   const days      = daysLabel(item.dt, now)
   // Editor e designer trabalham pela ENTREGA; data de postagem é do Social.
-  const semPostagem = isIsolado(currentUser)
+  const semPostagem = isIsolado(currentUser) || ehApenasEntrega(state)
   const tags      = clientHashtags ?? []
   // Prévia: regra única em lib/mediaLinks — exige vínculo deste arquivo com este
   // card, do mesmo cliente, na pasta Publicar. `state.link` sozinho não basta.
@@ -1006,7 +1007,7 @@ export default function ContentCard({ item, state, now = new Date(), onStatusCha
       </Card>
 
       <PublishChecklist open={checklistOpen} item={item} state={state} onConfirm={handlePublishConfirm} onCancel={() => setChecklistOpen(false)} />
-      <EditItemDialog open={editOpen} item={item} onSave={(id, patch) => onEdit?.(id, patch)} onClose={() => setEditOpen(false)} />
+      <EditItemDialog open={editOpen} item={item} ocultarPostagem={semPostagem} onSave={(id, patch) => onEdit?.(id, patch)} onClose={() => setEditOpen(false)} />
       {aiOpen && (
         <Suspense fallback={null}>
           <ResolveWithAIModal
@@ -1050,6 +1051,7 @@ export default function ContentCard({ item, state, now = new Date(), onStatusCha
                 {nomeDoCliente(item.c)}
               </Typography>
               <Chip icon={typeConf(item.tp).icon} label={item.tp} size="small" sx={{ height: 16, fontSize: '0.55rem', bgcolor: typeConf(item.tp).bg, color: typeConf(item.tp).color, '& .MuiChip-icon': { color: 'inherit', ml: '4px', fontSize: '10px !important' } }} />
+              {ehApenasEntrega(state) && <Chip label="apenas entrega" size="small" variant="outlined" sx={{ height: 16, fontSize: '0.55rem', color: DS.t1, borderColor: DS.borderHov }} />}
               {item.custom && <Chip label="roteiro" size="small" sx={{ height: 16, fontSize: '0.55rem', bgcolor: 'rgba(255,122,0,0.1)', color: 'info.main' }} />}
               {isLate && !semPostagem && <Chip label="atrasado" size="small" color="error" variant="outlined" sx={{ height: 16, fontSize: '0.55rem' }} />}
             </Box>

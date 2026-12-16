@@ -6,6 +6,7 @@
  * `isRealLate` do Meu Dia e da lista de clientes, e o funil segue o
  * `STATUS_ORDER` oficial.
  */
+import { ehApenasEntrega } from './finalidade'
 import type { ContentItem, ItemState, Status } from '../types'
 import { STATUS_CONFIG, STATUS_ORDER, isOpenStatus } from '../types'
 import { isRealLate } from './todaySignals'
@@ -85,7 +86,7 @@ export function computeResumo({ items, states, clientNames, recordings, onboardi
     if (isRealLate(i, states[i.i], now)) late++
     if (isOpenStatus(st) && startOfDay(i.dt) === today) dueToday++
     if (st === 4) withClient++
-    if (st === 7 && inMonth(i)) publishedMonth++
+    if (st === 7 && inMonth(i) && !ehApenasEntrega(states[i.i])) publishedMonth++
   }
 
   // ── Funil do mês ─────────────────────────────────────────────

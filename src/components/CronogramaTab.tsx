@@ -19,10 +19,10 @@ import { DS } from '../theme'
 import { clickable } from '../shared/a11y'
 import { cronogramaDoMes } from '../lib/cronograma'
 import { COR_TIPO, corDoConteudo, tipoDoPadrao } from '../lib/padraoEditorial'
-import { carregarCarteira } from '../lib/planejamentoMes'
+import { ativoNoMes, carregarCarteira } from '../lib/planejamentoMes'
 import TabPills from '../shared/ui/TabPills'
 import GeralDoDia from './cronograma/GeralDoDia'
-import { clientesComConteudoNoMes, nomeDoCliente, visiveisNoMes } from '../lib/clientes'
+import { nomeDoCliente } from '../lib/clientes'
 
 /* Qual visão abre: a última usada neste navegador (conveniência, não dado). */
 const MODO_KEY = 'sm_cronograma_modo'
@@ -59,11 +59,10 @@ export default function CronogramaTab({ items, states, clients, now }: {
   const [mes, setMes] = useState(now.getMonth())
   const [soPublicados, setSoPublicados] = useState(false)
   const carteira = useMemo(() => carregarCarteira(), [])
-  // Regra única do painel (lib/clientes): ativo na carteira OU com conteúdo no mês.
+  // Só a carteira ativa do mês escolhido.
   const doMes = useMemo(
-    () => visiveisNoMes(clients, carteira, clientesComConteudoNoMes(items, states, ano, mes), ano, mes)
-      .map(v => v.id).sort((a, b) => nomeDoCliente(a).localeCompare(nomeDoCliente(b))),
-    [clients, carteira, items, states, ano, mes],
+    () => clients.filter(c => ativoNoMes(carteira, c, ano, mes)).sort((a, b) => nomeDoCliente(a).localeCompare(nomeDoCliente(b))),
+    [clients, carteira, ano, mes],
   )
   const [cliente, setCliente] = useState('')
   useEffect(() => { if (!cliente && doMes.length) setCliente(doMes[0]) }, [doMes, cliente])

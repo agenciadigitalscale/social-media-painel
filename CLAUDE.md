@@ -1247,6 +1247,18 @@ Grupos hoje: Operação `[7,22,0,4,5,9]` · Clientes `[6,30,21,23]` · Equipe `[
 > Lê os MESMOS cards do Calendário (`lib/cronograma.ts`, testado: data de postagem, título do card sem
 > prefixo, resumo Reel/Design/Feed) — atualiza sozinho. Logo = `/logotipo.png` (transparente) recortado.
 > Só sócio e Social (`roles.ts`, `TODAS_AS_ABAS` = 37). `semPrefixo` mudou para `lib/padraoEditorial.ts`.
+> **Carteira ativa + finalidade (2026-12-16) — vale sobre as notas abaixo no que diverge.**
+> - **Carteira ativa = única lista dos filtros do painel.** No App, `allClients` é a carteira do mês
+>   (`clientesNaCarteira`) e `cadastro` é a lista completa (aba Clientes, contatos, nomes). Calendário e
+>   Cronograma filtram pela carteira do mês VISTO. Cliente fora dela com conteúdo no mês não entra no filtro:
+>   quem avisa é a Conferência de clientes.
+> - **"Desativar cliente"** (sócio e Social) substitui "Remover": some dos filtros e do painel, nada é apagado.
+>   **"Todos os clientes"** (`clientes/TodosClientesDialog.tsx`) lista todos, com tipo e situação, e reativa.
+> - **Finalidade** (`lib/finalidade.ts`, `ItemState.apenasEntrega`): Postagem (padrão) × **Apenas entrega** — só
+>   Produções, só data de entrega (o `dt` é derivado dela na leitura), aceita cliente avulso digitado sem
+>   cadastro. Telas de postagem recebem `itensPostagem` (`soPostagem`); tela nova de postagem deve receber também.
+> - **Abas removidas:** Radar (21), Entregas (23), Artes Jhones (26), Vídeos dos editores (27). "Entregas do time" (25)
+>   fica. Artes Julio (28): sócios + Arthur (`VEEM_ARTES_JULIO` em `roles.ts`, por pessoa).
 > **Planejamento estilo CC (2026-10-06) — vale sobre as notas abaixo no que diverge.**
 > - **Tipo padrão do cliente:** `PadraoCliente.segundo` = `'Post'` (Design) | `'Feed'` — o cliente é Reel + Design
 >   OU Reel + Feed (`segundoTipo`, deduz de dados antigos). A meta do plano vai para o segundo tipo (`metaDoMes`).

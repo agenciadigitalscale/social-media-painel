@@ -11,6 +11,7 @@ import { STATUS_CONFIG } from '../types'
 import { NAME_MAP, getDisplayName } from '../lib/users'
 import { DS, ctaGradient } from '../theme'
 import { linkDoMaterial, normalizarLinkMaterial } from '../lib/linkMaterial'
+import { ehApenasEntrega } from '../lib/finalidade'
 import { TIPOS_CRIACAO, rotuloDoTipo } from '../lib/padraoEditorial'
 
 const fieldSx = {
@@ -49,6 +50,7 @@ export default function EditItemDialog({ open, item, state, onSave, onSaveState,
   const [dateStr, setDateStr]       = useState('')
   const [deliveryStr, setDeliveryStr] = useState('')
   const [horaStr, setHoraStr]       = useState('')
+  const [soEntrega, setSoEntrega]   = useState(false)
   const [status, setStatus]         = useState<Status>(0)
   const [footageLink, setFootageLink] = useState('')
   // Um campo só para o link do material (fonte única: lib/linkMaterial).
@@ -64,6 +66,7 @@ export default function EditItemDialog({ open, item, state, onSave, onSaveState,
 
   useEffect(() => {
     if (!open) return
+    setSoEntrega(ehApenasEntrega(state))
     if (item) {
       setTitle(item.n)
       setType(item.tp)
@@ -99,24 +102,31 @@ export default function EditItemDialog({ open, item, state, onSave, onSaveState,
   // Programado: dia e hora ficam no Calendário de postagem, que reagenda o
   // Instagram junto. Mudar aqui deixaria o post saindo no horário antigo.
   const programado = state?.status === 9
+  const semPostagem = ocultarPostagem || soEntrega
+  const faltaEntrega = !!onSaveState && soEntrega && !deliveryStr
 
   const handleSave = () => {
     if (!item) return
     // Nome de arquivo ou texto solto não é link — não salva para não ir na mensagem.
     const linkNovo = linkMaterial.trim() ? normalizarLinkMaterial(linkMaterial) : ''
     if (linkNovo === null) { setLinkInvalido(true); return }
+    if (faltaEntrega) return
 
     const itemPatch: ItemEditPatch = {}
     if (title !== item.n) itemPatch.n = title
     if (type !== item.tp) itemPatch.tp = type
     const newDt = new Date(dateStr + 'T12:00:00')
-    if (!programado && newDt.toISOString().slice(0, 10) !== item.dt.toISOString().slice(0, 10)) itemPatch.dt = newDt
+    // "Apenas entrega" não grava postagem: a data dele é a de entrega. Voltando para
+    // Postagem, grava a data mesmo igual à da tela — a que está salva é a antiga.
+    if (!programado && !soEntrega && (ehApenasEntrega(state) || newDt.toISOString().slice(0, 10) !== item.dt.toISOString().slice(0, 10))) itemPatch.dt = newDt
     if (Object.keys(itemPatch).length > 0) onSave(item.i, itemPatch)
 
     if (onSaveState) {
       const statePatch: Partial<ItemState> = { status, caption, notes, isTraffic }
       statePatch.deliveryDate = deliveryStr ? new Date(deliveryStr + 'T12:00:00').getTime() : undefined
-      if (!programado && !ocultarPostagem) statePatch.horaPostagem = horaStr || undefined
+      if (soEntrega !== ehApenasEntrega(state)) statePatch.apenasEntrega = soEntrega || undefined
+      if (soEntrega) statePatch.horaPostagem = undefined
+      else if (!programado && !ocultarPostagem) statePatch.horaPostagem = horaStr || undefined
       if (footageLink) statePatch.footageLink = footageLink
       if (linkNovo !== linkInicial) statePatch.linkMaterial = linkNovo
       if (responsible) statePatch.responsible = responsible
@@ -197,7 +207,7 @@ export default function EditItemDialog({ open, item, state, onSave, onSaveState,
                   ))}
                 </ToggleButtonGroup>
               </Box>
-              {!ocultarPostagem && <TextField
+              {!semPostagem && <TextField
                 label="Data de postagem"
                 type="date"
                 size="small"
@@ -207,7 +217,7 @@ export default function EditItemDialog({ open, item, state, onSave, onSaveState,
                 slotProps={{ inputLabel: { shrink: true } }}
                 sx={{ ...fieldSx, width: 150 }}
               />}
-              {!ocultarPostagem && <TextField
+              {!semPostagem && <TextField
                 label="Horário"
                 type="time"
                 size="small"
@@ -219,8 +229,21 @@ export default function EditItemDialog({ open, item, state, onSave, onSaveState,
                 sx={{ ...fieldSx, width: { xs: 110, xl: 130 } }}
               />}
             </Box>
+            {/* A finalidade é decisão de quem cuida da postagem; programado tem publicação marcada. */}
+            {full && !ocultarPostagem && !programado && (
+              <Box>
+                <Typography sx={{ fontSize: '0.6rem', color: 'rgba(247,247,245,0.28)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.09em', mb: 0.6 }}>Finalidade</Typography>
+                <ToggleButtonGroup size="small" value={soEntrega ? 'entrega' : 'postagem'} exclusive onChange={(_, v) => v && setSoEntrega(v === 'entrega')} fullWidth>
+                  {([['postagem', 'Postagem'], ['entrega', 'Apenas entrega']] as const).map(([v, rotulo]) => (
+                    <ToggleButton key={v} value={v} sx={{ fontSize: { xs: '0.66rem', xl: '0.74rem' }, py: 0.6, '&.Mui-selected': { bgcolor: 'rgba(255,122,0,0.18)', color: 'primary.main', borderColor: 'rgba(255,122,0,0.4)' } }}>{rotulo}</ToggleButton>
+                  ))}
+                </ToggleButtonGroup>
+              </Box>
+            )}
             {full && (
               <TextField
+                error={faltaEntrega}
+                helperText={faltaEntrega ? '"Apenas entrega" precisa da data de entrega' : undefined}
                 label="📥 Data de entrega (prazo interno)"
                 type="date"
                 size="small"
@@ -432,6 +455,7 @@ export default function EditItemDialog({ open, item, state, onSave, onSaveState,
         </Button>
         <Button
           onClick={handleSave}
+          disabled={faltaEntrega}
           size="small"
           variant="contained"
           sx={{

@@ -6,7 +6,7 @@ import {
 } from './driveInbox'
 import { reconcileMediaLinksFromDrive, type DrivePresence, type DriveVideoRow } from './mediaLinks'
 import { clientKey, inactiveClientKeys } from './clientRoster'
-import { carregarDesativados, nomesDesativados } from './clientesDesativados'
+import { carregarDesativados, nomesDesativados, nomesReativados } from './clientesDesativados'
 import { loadHiddenClients } from './storage'
 
 export interface DriveVideo extends DriveVideoRow {
@@ -76,7 +76,8 @@ export function refreshDriveInbox(): Promise<void> {
       const data = await res.json() as DriveVideosResponse
       const todos = data.videos ?? []
       // Cliente desativado/oculto: os arquivos dele não entram na Inbox nem no aviso.
-      const fora = inactiveClientKeys([...loadHiddenClients(), ...nomesDesativados(carregarDesativados())])
+      const des = carregarDesativados()
+      const fora = inactiveClientKeys([...loadHiddenClients(), ...nomesDesativados(des)], nomesReativados(des))
       const fresh = todos.filter(v => !fora.has(clientKey(v.client_name)))
       lastError = null
       snapshot = { videos: fresh, loading: false }

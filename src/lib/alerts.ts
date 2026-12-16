@@ -3,6 +3,7 @@
    Sem efeitos colaterais fora de leitura de localStorage (financeiro).
 */
 
+import { ehApenasEntrega } from './finalidade'
 import type { ContentItem, ItemState, Client } from '../types'
 import { realLateItems } from './todaySignals'
 
@@ -126,7 +127,7 @@ export function computeAlerts(
     const s = st(i)
     const caption = (states[i.i]?.caption ?? '').trim()
     const d = itemDate(i)
-    return s >= 1 && s < 7 && caption === '' && d < in2days && d >= today
+    return s >= 1 && s < 7 && caption === '' && d < in2days && d >= today && !ehApenasEntrega(states[i.i])
   })
   if (captionUrgent.length > 0) {
     const today_ct = captionUrgent.filter(i => itemDate(i).getTime() === today.getTime())
@@ -153,7 +154,7 @@ export function computeAlerts(
     const s = st(i)
     const caption = (states[i.i]?.caption ?? '').trim()
     const d = itemDate(i)
-    return s >= 1 && s < 7 && caption === '' && d >= in2days && d < in7days
+    return s >= 1 && s < 7 && caption === '' && d >= in2days && d < in7days && !ehApenasEntrega(states[i.i])
   })
   if (captionWeek.length >= 3) {      // só alerta se for volume relevante
     alerts.push({
@@ -173,7 +174,7 @@ export function computeAlerts(
   // ── 5. Pronto para publicar — cliente aprovado há +24h ────
   // Status 5 (Aprovado pelo cliente), ainda não publicado
   const readyOld = items.filter(i => {
-    if (st(i) !== 5) return false
+    if (st(i) !== 5 || ehApenasEntrega(states[i.i])) return false
     const approvedAt = states[i.i]?.approvedByClientAt
     if (!approvedAt) return true    // sem timestamp → alerta por precaução
     return (nowMs - approvedAt) > 24 * 3_600_000

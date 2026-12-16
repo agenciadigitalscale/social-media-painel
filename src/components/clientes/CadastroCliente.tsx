@@ -1,5 +1,5 @@
 /**
- * Cadastro de clientes (2026-10-01): novo cliente, editar e remover da carteira.
+ * Cadastro de clientes (2026-10-01): novo cliente e editar.
  *
  * Dois níveis, e nunca misturados:
  * - PERMANENTE — nome de exibição, nicho, cidade, tipo, entrada/saída e o Padrão
@@ -7,8 +7,8 @@
  * - MENSAL — as preferências e a meta de UM mês, no Calendário. Mudar o cadastro
  *   não reescreve meses já criados.
  *
- * Remover não apaga: marca o mês em que o cliente sai da carteira. Os meses
- * anteriores (e os conteúdos deles) ficam como estavam.
+ * "Sai da carteira em" não apaga: os meses anteriores (e os conteúdos deles)
+ * ficam como estavam. Tirar o cliente do painel agora é "Desativar cliente".
  */
 import { useEffect, useState } from 'react'
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Typography } from '@mui/material'
@@ -237,7 +237,7 @@ export function EditarClienteDialog({ open, cliente, nichoOriginal, segmentoOrig
             <MenuItem value="" sx={{ fontSize: '0.8rem' }}>Desde sempre</MenuItem>
             {meses.map(m => <MenuItem key={m} value={m} sx={{ fontSize: '0.8rem' }}>{rotuloMes(m)}</MenuItem>)}
           </TextField>
-          <TextField select size="small" label="Removido a partir de" value={saida} onChange={e => setSaida(e.target.value)} sx={{ minWidth: 190 }}
+          <TextField select size="small" label="Sai da carteira em" value={saida} onChange={e => setSaida(e.target.value)} sx={{ minWidth: 190 }}
             slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}>
             <MenuItem value="" sx={{ fontSize: '0.8rem' }}>Continua na carteira</MenuItem>
             {meses.map(m => <MenuItem key={m} value={m} sx={{ fontSize: '0.8rem' }}>{rotuloMes(m)}</MenuItem>)}
@@ -265,42 +265,6 @@ export function EditarClienteDialog({ open, cliente, nichoOriginal, segmentoOrig
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose} sx={{ color: DS.t2 }}>Cancelar</Button>
         <Button variant="contained" onClick={() => onSalvar(novo)}>Salvar</Button>
-      </DialogActions>
-    </Dialog>
-  )
-}
-
-export function RemoverClienteDialog({ open, cliente, nomeExibido, mesAtual, onClose, onConfirmar }: {
-  open: boolean
-  cliente: string
-  nomeExibido: string
-  mesAtual: string
-  onClose: () => void
-  onConfirmar: (ym: string) => void
-}) {
-  const [mes, setMes] = useState(mesAtual)
-  useEffect(() => { if (open) setMes(mesAtual) }, [open, mesAtual])
-  const meses = mesesDaCarteira(new Date())
-  const [a, m] = mes.split('-').map(Number)
-  const dAnterior = new Date(a, m - 2, 1)
-  const anterior = chaveMes(dAnterior.getFullYear(), dAnterior.getMonth())
-  return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle sx={{ fontWeight: 800, fontSize: '1rem' }}>Remover {nomeExibido} da carteira</DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.6 }}>
-        <TextField select size="small" label="A partir de qual mês esse cliente deve ser removido?" value={mes} onChange={e => setMes(e.target.value)}
-          slotProps={{ inputLabel: { shrink: true } }} sx={{ mt: 1 }}>
-          {meses.map(x => <MenuItem key={x} value={x} sx={{ fontSize: '0.8rem' }}>{rotuloMes(x)}</MenuItem>)}
-        </TextField>
-        <Typography sx={{ fontSize: '0.8rem', color: DS.t2, lineHeight: 1.6 }}>
-          Até <b style={{ color: DS.t1 }}>{rotuloMes(anterior)}</b> continua aparecendo. De <b style={{ color: DS.t1 }}>{rotuloMes(mes)}</b> em diante
-          some da carteira, do Calendário e do planejamento. Nada é apagado: o histórico e os conteúdos ficam, e dá para trazer de volta em "Editar cliente".
-        </Typography>
-        {cliente !== nomeExibido && <Typography sx={{ fontSize: '0.7rem', color: DS.t3 }}>Cadastro: {cliente}</Typography>}
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={onClose} sx={{ color: DS.t2 }}>Cancelar</Button>
-        <Button variant="contained" color="error" onClick={() => onConfirmar(mes)}>Remover a partir de {rotuloMes(mes)}</Button>
       </DialogActions>
     </Dialog>
   )

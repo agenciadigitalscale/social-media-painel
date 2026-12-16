@@ -8,7 +8,8 @@
  * aparelho a sincronizar devolve o nome. Aqui cada cliente guarda a ÚLTIMA ação
  * com o horário, e a mais recente vence, nos dois sentidos.
  */
-import { syncToCloud } from './storage'
+import { clientKey, inactiveClientKeys } from './clientRoster'
+import { loadHiddenClients, syncToCloud } from './storage'
 
 export const DESATIVADOS_KEY = 'sm_clientes_desativados'
 export const EVENTO_DESATIVADOS = 'ds:clientesDesativados'
@@ -45,6 +46,17 @@ export function mesclarDesativados(a: DesativadosStore, b: DesativadosStore): De
 
 export function nomesDesativados(store: DesativadosStore): string[] {
   return Object.entries(store).filter(([, d]) => d?.desativado).map(([id]) => id)
+}
+
+/** Reativados à mão: vencem a lista de arquivados e os ocultos antigos (lib/clientRoster). */
+export function nomesReativados(store: DesativadosStore): string[] {
+  return Object.entries(store).filter(([, d]) => d && d.desativado === false).map(([id]) => id)
+}
+
+/** Este nome é de um cliente desativado (ou arquivado)? Os cards dele não aparecem em tela nenhuma. */
+export function clienteForaDoPainel(nome: string): boolean {
+  const d = carregarDesativados()
+  return inactiveClientKeys([...loadHiddenClients(), ...nomesDesativados(d)], nomesReativados(d)).has(clientKey(nome))
 }
 
 export function marcarDesativado(store: DesativadosStore, ids: readonly string[], desativado: boolean, por: string | undefined, agora: number): DesativadosStore {

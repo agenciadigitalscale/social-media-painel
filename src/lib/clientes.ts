@@ -11,18 +11,19 @@
    cadastrado de novo como "Compostela Grill" — sem cards. Clientes e Calendário
    filtravam pela carteira e o escondiam; Produção não filtrava e o mostrava.
    Daqui saem as regras que todas as telas passam a usar:
-   - `visiveisNoMes`: ativo na carteira OU com conteúdo no mês (com o selo
-     "fora da carteira"). Cliente com trabalho no mês não some de tela nenhuma.
+   - `clientesNaCarteira`: a carteira ativa, única lista dos filtros do painel
+     (2026-12-16). Cliente de fora com conteúdo no mês não entra no filtro: quem
+     avisa é a conferência.
    - `resolverCliente`: id, nome de exibição ou apelido → id oficial.
    - `conferirClientes`: órfãos, conteúdo fora da carteira e possíveis
      duplicados — só aponta, nunca corrige sozinho. */
 import { useEffect, useState } from 'react'
-import type { ContentItem, ItemState } from '../types'
-import { clientKey } from './clientRoster'
+import type { Client, ContentItem, ItemState } from '../types'
+import { ARCHIVED_CLIENTS, clientKey, inactiveClientKeys } from './clientRoster'
 import { findSimilarClient } from './clientFolders'
 import { EVENTO_PADRAO } from './padraoEditorial'
 import { postagemDoCard } from './programacao'
-import { ativoNoMes, carregarCarteira, chaveMes, type CarteiraStore } from './planejamentoMes'
+import { ativoNoMes, carregarCarteira, chaveMes, naCarteira, type CarteiraStore, type TipoCliente } from './planejamentoMes'
 
 /** Nome de exibição do cliente. Sem nome definido, o próprio id. */
 export function nomeCliente(id: string, carteira: CarteiraStore): string {
@@ -46,23 +47,53 @@ export function resolverCliente(nome: string, ids: readonly string[], carteira: 
   })
 }
 
-export interface ClienteRemovido {
-  id: string
-  nome: string
-  /** Mês em que saiu da carteira ("AAAA-MM"). */
-  saida: string
+/**
+ * A CARTEIRA ATIVA (2026-12-16): a lista única dos filtros do painel. Fora dela
+ * só quem já saiu ("Removido a partir de" até o mês atual) — quem entra no mês
+ * que vem fica, porque a produção dele começa antes da entrada.
+ */
+export function clientesNaCarteira<T extends { name: string }>(cadastro: readonly T[], carteira: CarteiraStore, ym: string): T[] {
+  return cadastro.filter(c => { const s = carteira[c.name]?.saida; return !s || s > ym })
 }
 
+export interface ClienteDaLista {
+  id: string
+  nome: string
+  tipo: TipoCliente
+  ativo: boolean
+  /** Mês em que saiu da carteira, quando é esse o motivo de estar fora. */
+  saida?: string
+}
+
+/** Nomes que estão no cadastro mas nunca foram clientes: teste e o grupo de aprovação interno. */
+const NAO_SAO_CLIENTES = new Set(['teste', 'DIGITAL SCALE APROVAÇÃO'].map(clientKey))
+
 /**
- * Quem foi removido da carteira (o "Remover cliente" da aba Clientes) e já está
- * fora no mês de `hoje` — mais recente primeiro. Nada disso foi apagado.
+ * Todos os clientes já cadastrados, ativos e desativados, sem repetir: base do
+ * código, criados pela tela, arquivados, excluídos antigos e os da carteira.
+ * Ativos primeiro, cada grupo em ordem alfabética.
  */
-export function clientesRemovidos(ids: readonly string[], carteira: CarteiraStore, hoje: Date): ClienteRemovido[] {
-  const ym = chaveMes(hoje.getFullYear(), hoje.getMonth())
-  return ids
-    .filter(id => { const s = carteira[id]?.saida; return !!s && s <= ym })
-    .map(id => ({ id, nome: nomeCliente(id, carteira), saida: carteira[id]!.saida! }))
-    .sort((a, b) => b.saida.localeCompare(a.saida) || a.nome.localeCompare(b.nome))
+export function todosOsClientes(o: {
+  base: readonly Client[]; extras: readonly Client[]
+  /** Ocultos antigos + desativados. */
+  foraDoPainel: readonly string[]; reativados: readonly string[]
+  carteira: CarteiraStore; hoje: Date
+}): ClienteDaLista[] {
+  const fora = inactiveClientKeys(o.foraDoPainel, o.reativados)
+  const ym = chaveMes(o.hoje.getFullYear(), o.hoje.getMonth())
+  const vistos = new Map<string, ClienteDaLista>()
+  // O nome do cadastro vem antes: é a chave exata dos conteúdos e da carteira.
+  for (const id of [...o.base.map(c => c.name), ...o.extras.map(c => c.name), ...Object.keys(o.carteira), ...o.foraDoPainel, ...o.reativados, ...ARCHIVED_CLIENTS]) {
+    const k = clientKey(id)
+    if (!k || vistos.has(k) || NAO_SAO_CLIENTES.has(k)) continue
+    const saida = o.carteira[id]?.saida
+    const saiu = !!saida && saida <= ym
+    vistos.set(k, {
+      id, nome: nomeCliente(id, o.carteira), tipo: naCarteira(o.carteira, id).tipo,
+      ativo: !fora.has(k) && !saiu, ...(saiu ? { saida } : {}),
+    })
+  }
+  return [...vistos.values()].sort((a, b) => Number(b.ativo) - Number(a.ativo) || a.nome.localeCompare(b.nome, 'pt-BR'))
 }
 
 /** Volta o cliente para a carteira: tira a saída e mantém o resto (nome, tipo, nicho, entrada). */
@@ -71,37 +102,6 @@ export function voltarParaCarteira(carteira: CarteiraStore, id: string): Carteir
   if (!c?.saida) return carteira
   const { saida: _s, ...resto } = c
   return { ...carteira, [id]: resto }
-}
-
-/** Clientes com conteúdo (pela data de postagem, a mesma do Calendário) no mês. */
-export function clientesComConteudoNoMes(items: readonly ContentItem[], states: Record<number, ItemState>, ano: number, mes: number): Set<string> {
-  const out = new Set<string>()
-  for (const it of items) {
-    const d = postagemDoCard(it, states[it.i]).quando
-    if (d.getFullYear() === ano && d.getMonth() === mes) out.add(it.c)
-  }
-  return out
-}
-
-export interface VisivelNoMes {
-  id: string
-  /** Fora da carteira no mês, mas com conteúdo nele — aparece com aviso. */
-  foraDaCarteira: boolean
-}
-
-/**
- * Quem aparece num mês: ativo na carteira, OU com conteúdo nele. A regra única
- * de Clientes, Calendário e Cronograma — Produção já mostrava todo card.
- */
-export function visiveisNoMes(
-  ids: readonly string[], carteira: CarteiraStore, comConteudo: Set<string>, ano: number, mes: number,
-): VisivelNoMes[] {
-  const out: VisivelNoMes[] = []
-  for (const id of ids) {
-    if (ativoNoMes(carteira, id, ano, mes)) out.push({ id, foraDaCarteira: false })
-    else if (comConteudo.has(id)) out.push({ id, foraDaCarteira: true })
-  }
-  return out
 }
 
 export interface ConferenciaClientes {

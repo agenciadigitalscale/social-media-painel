@@ -6,7 +6,8 @@
  * de itens passam pelo mesmo filtro, e arquivar vale para o painel inteiro.
  *
  * Arquivar NÃO apaga nada: os itens, aprovações e relatórios continuam
- * guardados. Para reativar um cliente, basta tirá-lo de `ARCHIVED_CLIENTS`.
+ * guardados. Reativar é pela tela (Clientes → Todos os clientes): o nome entra em
+ * `reativados` e passa por cima desta lista e dos ocultos antigos.
  */
 import type { Client } from '../types'
 
@@ -44,9 +45,14 @@ export function clientKey(name: string): string {
   return name.normalize('NFC').replace(/[‘’´`]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase()
 }
 
-/** Conjunto de chaves dos clientes fora do painel: ocultos pela tela + arquivados. */
-export function inactiveClientKeys(hidden: readonly string[]): Set<string> {
-  return new Set([...hidden, ...ARCHIVED_CLIENTS].map(clientKey))
+/**
+ * Conjunto de chaves dos clientes fora do painel: ocultos pela tela + arquivados,
+ * menos os que alguém reativou depois (a reativação é a última palavra).
+ */
+export function inactiveClientKeys(hidden: readonly string[], reativados: readonly string[] = []): Set<string> {
+  const out = new Set([...hidden, ...ARCHIVED_CLIENTS].map(clientKey))
+  for (const r of reativados) out.delete(clientKey(r))
+  return out
 }
 
 /**
@@ -56,8 +62,8 @@ export function inactiveClientKeys(hidden: readonly string[]): Set<string> {
  * vale o da tela — é o que alguém configurou (postagens/mês, nicho), e o
  * cliente não aparece duas vezes se ele já tinha sido criado por lá.
  */
-export function buildRoster(base: readonly Client[], extras: readonly Client[], hidden: readonly string[]): Client[] {
-  const inactive = inactiveClientKeys(hidden)
+export function buildRoster(base: readonly Client[], extras: readonly Client[], hidden: readonly string[], reativados: readonly string[] = []): Client[] {
+  const inactive = inactiveClientKeys(hidden, reativados)
   const byKey = new Map<string, Client>()
   for (const c of [...base, ...extras]) {
     const k = clientKey(c.name)

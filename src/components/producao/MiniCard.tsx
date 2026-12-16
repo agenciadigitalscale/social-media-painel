@@ -16,6 +16,7 @@ import { BRAND, DS, typeColor, ctaGradient } from '../../theme'
 import { linkDoMaterial } from '../../lib/linkMaterial'
 import { NAME_MAP } from '../../lib/users'
 import { shouldShowDelivery } from '../../lib/cardDate'
+import { ehApenasEntrega } from '../../lib/finalidade'
 import { getCardPreview } from '../../lib/mediaLinks'
 import { useMediaLinks } from '../../lib/useMediaLinks'
 import { justArrived, ARRIVAL_DURATION_MS } from '../../lib/cardPulse'
@@ -764,9 +765,15 @@ function MiniCard({ item, state, editor, onTrocarEditor, isDragging, colColor, i
               ? `Programado ${ddmm(state.programadoPara)} · ${new Date(state.programadoPara).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
               : ocultarPostagem
                 ? (state.deliveryDate ? `Entregar até ${ddmm(state.deliveryDate)}` : 'Sem data de entrega')
+                : ehApenasEntrega(state) ? (state.status === 7 ? 'Entregue' : state.deliveryDate ? `Entregar até ${ddmm(state.deliveryDate)}` : 'Sem data de entrega')
                 : showDelivery && state.deliveryDate ? `Entregar até ${ddmm(state.deliveryDate)}` : `Publicar em ${ddmm(item.dt)}`}
           </Typography>
         </Tooltip>
+        {ehApenasEntrega(state) && (
+          <Box sx={{ px: 0.8, py: '3px', borderRadius: '999px', flexShrink: 0, border: `1px solid ${DS.borderHov}` }}>
+            <Typography sx={{ fontSize: { xs: '0.54rem', xl: '0.62rem' }, fontWeight: 800, color: DS.t2, lineHeight: 1 }}>Apenas entrega</Typography>
+          </Box>
+        )}
         {DELAY_PILL[delay] && (
           <Box sx={{ px: 0.8, py: '3px', borderRadius: '999px', flexShrink: 0, bgcolor: `${DELAY_PILL[delay]!.color}24`, border: `1px solid ${DELAY_PILL[delay]!.color}55` }}>
             <Typography sx={{ fontSize: '0.54rem', fontWeight: 800, color: DELAY_PILL[delay]!.color, lineHeight: 1 }}>

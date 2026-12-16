@@ -60,7 +60,7 @@ import { MANUAIS_KEY, EXCLUIR_KEY } from './lib/producaoEditor'
 import { AJUSTE_MANUAL_KEY } from './lib/designerProducao'
 import { PADRAO_KEY, EVENTO_PADRAO } from './lib/padraoEditorial'
 import { ETIQUETAS_KEY } from './lib/etiquetas'
-import { DESATIVADOS_KEY, carregarDesativados, salvarDesativados, mesclarDesativados, nomesDesativados, marcarDesativado, type DesativadosStore } from './lib/clientesDesativados'
+import { DESATIVADOS_KEY, carregarDesativados, salvarDesativados, mesclarDesativados, nomesDesativados, nomesReativados, marcarDesativado, type DesativadosStore } from './lib/clientesDesativados'
 import { PREF_MES_KEY, CARTEIRA_KEY, ORDEM_KEY, carregarCarteira } from './lib/planejamentoMes'
 import { CAPACIDADE_KEY, STATUS_NA_FILA, carregarCapacidade, reordenarEntregas, type Capacidade } from './lib/datasEntrega'
 import type { EdicaoConteudo } from './components/calendario/EditarConteudoPainel'
@@ -109,7 +109,7 @@ import NotificationCenter from './components/NotificationCenter'
 import Logo from './components/Logo'
 import ClientFocusModal from './components/ClientFocusModal'
 import SyncIndicator from './components/SyncIndicator'
-import { getUserPerms, getUserRole, isAdminRole, canViewDesignerManagement, canViewProducaoKaique, canViewProducaoDesigners } from './lib/roles'
+import { getUserPerms, getUserRole, isAdminRole, canViewDesignerManagement, canViewProducaoKaique, canViewProducaoDesigners, canViewArtesJulio } from './lib/roles'
 import MonthlyReportModal from './components/MonthlyReportModal'
 import SplashScreen from './components/SplashScreen'
 import PresentationMode from './components/PresentationMode'
@@ -137,6 +137,8 @@ import ErrorBoundary from './components/ErrorBoundary'
 import AssignmentNotification from './components/AssignmentNotification'
 import { brandClientColors } from './lib/brandColors'
 import { buildRoster, clientKey, inactiveClientKeys } from './lib/clientRoster'
+import { clientesNaCarteira, useCarteira } from './lib/clientes'
+import { comDataDaFinalidade, ehApenasEntrega, soPostagem } from './lib/finalidade'
 
 // Uma gravação só bloqueia o sync de descida enquanto está fresca (em voo). Depois
 // disso, presume-se travada (offline/401/quota) e o valor do servidor volta a ser
@@ -357,6 +359,7 @@ export default function App() {
   const [desativados, setDesativados] = useState<DesativadosStore>(carregarDesativados)
   // Fora do painel = ocultos antigos + desativados (lib/clientesDesativados). Tudo deles some.
   const foraDoPainel = useMemo(() => [...hiddenClients, ...nomesDesativados(desativados)], [hiddenClients, desativados])
+  const reativados = useMemo(() => nomesReativados(desativados), [desativados])
   const [storedClientColors, setClientColorsState] = useState<Record<string, string>>(loadClientColors)
   // Cor salva antes da identidade laranja (roxo, azul…) aparece em laranja; o
   // dado salvo não muda. Toda a tela recebe `clientColors` já traduzido.
@@ -470,7 +473,14 @@ export default function App() {
   const lastPullRef    = useRef<string | null>(null)
 
   // Clientes ativos: base + criados pela tela, sem ocultos e sem arquivados (lib/clientRoster).
-  const allClients = useMemo(() => buildRoster(CLIENTS, extraClients, foraDoPainel), [extraClients, foraDoPainel])
+  // O CADASTRO: todo mundo que não foi desativado, inclusive quem já saiu da carteira.
+  // Só para as telas que escolhem o mês (Clientes, Calendário, Cronograma) e para achar
+  // contato de cliente. As demais usam `allClients`.
+  const cadastro = useMemo(() => buildRoster(CLIENTS, extraClients, foraDoPainel, reativados), [extraClients, foraDoPainel, reativados])
+  // A CARTEIRA ATIVA: a referência dos filtros e listas de cliente do painel inteiro.
+  const carteira = useCarteira()
+  const mesAtual = chaveDoMes(new Date().getFullYear(), new Date().getMonth())
+  const allClients = useMemo(() => clientesNaCarteira(cadastro, carteira, mesAtual), [cadastro, carteira, mesAtual])
 
   // ── Desfazer/Refazer universal (Ctrl+Z / Ctrl+Shift+Z) ─
   // Snapshot de todo estado editável pelo usuário. Cada ação (arrastar card, editar,
@@ -816,7 +826,7 @@ export default function App() {
   useEffect(() => {
     if (!dadosDoServidor) return
     const preencher = () => {
-      const ids = allClients.map(c => c.name)
+      const ids = cadastro.map(c => c.name)
       const carteira = carregarCarteira()
       const agora = Date.now()
       const atual = carregarEsteira()
@@ -830,7 +840,7 @@ export default function App() {
     // Removeu ou trouxe de volta um cliente (aqui ou em outro aparelho): na hora.
     window.addEventListener(EVENTO_PADRAO, preencher)
     return () => { clearInterval(t); window.removeEventListener(EVENTO_PADRAO, preencher) }
-  }, [dadosDoServidor, allClients])
+  }, [dadosDoServidor, cadastro])
 
   // ── Carga completa do D1 — restaura dados se cache estiver vazio ──────────
   // Roda na montagem E de novo quando alguém entra. Em computador novo a
@@ -1011,7 +1021,7 @@ export default function App() {
   const allItems = useMemo((): ContentItem[] => {
     // Posts de cliente oculto/arquivado saem de TODAS as telas — antes só o
     // Calendário filtrava. Nada é apagado: reativar o cliente traz tudo de volta.
-    const inactive = inactiveClientKeys(foraDoPainel)
+    const inactive = inactiveClientKeys(foraDoPainel, reativados)
     // Editor e Designer só enxergam os cards atribuídos a eles (lib/access). O
     // servidor já não manda o estado dos cards alheios; este filtro tira também
     // os cards SEMEADOS, que vêm no código do app. Gaveta e atribuição chegam
@@ -1024,16 +1034,19 @@ export default function App() {
       .filter(i => !isolado || podeVerCard(currentUser, i.i, states[i.i], atribP, paineisP))
       .map(i => {
         const edit = editedItems[i.i]
-        if (!edit) return i
-        return {
+        const it = !edit ? i : {
           ...i,
           ...(edit.tp ? { tp: edit.tp } : {}),
           ...(edit.n ? { n: edit.n } : {}),
           dt: edit.dt ? new Date(edit.dt) : i.dt,
         }
+        return comDataDaFinalidade(it, states[i.i])
       })
   // eslint-disable-next-line react-hooks/exhaustive-deps -- pesqSyncVersion: sinal de gaveta/atribuição nova
-  }, [customItems, deletedSet, editedItems, foraDoPainel, currentUser, states, pesqSyncVersion])
+  }, [customItems, deletedSet, editedItems, foraDoPainel, reativados, currentUser, states, pesqSyncVersion])
+
+  /** Só o que vai ser publicado — "Apenas entrega" não entra em tela nem conta de postagem (lib/finalidade). */
+  const itensPostagem = useMemo(() => soPostagem(allItems, states), [allItems, states])
 
   /**
    * Os itens para CONTAR produção (2026-09-29). Iguais ao `allItems` — mesma
@@ -1051,8 +1064,7 @@ export default function App() {
       .filter(i => !isolado || podeVerCard(currentUser, i.i, states[i.i], atribP, paineisP))
       .map(i => {
         const edit = editedItems[i.i]
-        if (!edit) return i
-        return { ...i, ...(edit.tp ? { tp: edit.tp } : {}), ...(edit.n ? { n: edit.n } : {}), dt: edit.dt ? new Date(edit.dt) : i.dt }
+        return comDataDaFinalidade(!edit ? i : { ...i, ...(edit.tp ? { tp: edit.tp } : {}), ...(edit.n ? { n: edit.n } : {}), dt: edit.dt ? new Date(edit.dt) : i.dt }, states[i.i])
       })
   // eslint-disable-next-line react-hooks/exhaustive-deps -- pesqSyncVersion: sinal de gaveta/atribuição nova
   }, [customItems, deletedSet, editedItems, currentUser, states, pesqSyncVersion])
@@ -1679,6 +1691,12 @@ export default function App() {
       setSnack({ msg: motivoDoBloqueio(currentUser, de, status), severity: 'warning' })
       return
     }
+    // "Apenas entrega" não é publicado: programar ou publicar é concluir a entrega.
+    if (ehApenasEntrega(states[id]) && (status === 9 || status === 7)) {
+      aplicarStatus(id, 7, {}, { semEngajamento: true })
+      setSnack({ msg: 'Entrega concluída — este conteúdo é só para entregar, sem publicação.', severity: 'success' })
+      return
+    }
     // Programar sempre passa pela revisão: conteúdo, descrição, redes, perfil, colab, dia e hora.
     if (status === 9 && de !== 9) { setProgramarId(id); return }
     // Saiu de Programado (voltou, ou foi marcado Publicado à mão): o agendamento
@@ -1811,7 +1829,7 @@ export default function App() {
     const message = mensagemDeAprovacao(clientName, comLink.map(id => ({ titulo: titulo(id), link: linkDoMaterial(states[id]) })), trafego)
     const copiada = await copiarTexto(message)
 
-    const rawContact = clientPhones[clientName] || allClients.find(c => c.name === clientName)?.whatsapp
+    const rawContact = clientPhones[clientName] || cadastro.find(c => c.name === clientName)?.whatsapp
     const phone = rawContact && !isGroupLink(rawContact) ? rawContact : undefined
     const group = clientGroups[clientName] || (rawContact && isGroupLink(rawContact) ? rawContact : undefined)
     const aviso = semLink ? ` ${semLink} sem link do material ficaram de fora.` : ''
@@ -1829,7 +1847,7 @@ export default function App() {
         severity: copiada && !semLink ? 'success' : 'warning',
       })
     }
-  }, [states, allItems, clientPhones, clientGroups, allClients, updateItem])
+  }, [states, allItems, clientPhones, clientGroups, cadastro, updateItem])
 
   const sendToClientNow = useCallback((itemId: number, clientName: string, isTraffic?: boolean) =>
     enviarAoCliente(clientName, [itemId], isTraffic), [enviarAoCliente])
@@ -2031,7 +2049,7 @@ export default function App() {
       return
     }
     const contentTitle = itemState?.title || allItems.find(i => i.i === itemId)?.n || `Item ${itemId}`
-    const rawContact = clientPhones[clientName] || allClients.find(c => c.name === clientName)?.whatsapp
+    const rawContact = clientPhones[clientName] || cadastro.find(c => c.name === clientName)?.whatsapp
     const phone = rawContact && !isGroupLink(rawContact) ? rawContact : undefined
     const group = clientGroups[clientName] || (rawContact && isGroupLink(rawContact) ? rawContact : undefined)
     const message = `Olá, ${clientName}! 😊 Passando para reforçar o link do criativo que está aguardando sua aprovação:\n\n*${contentTitle}*\n${approvalUrl}\n\nQualquer dúvida estou por aqui! 🙏`
@@ -2044,7 +2062,7 @@ export default function App() {
       void copiarTexto(message)
       setSnack({ msg: 'Lembrete copiado — cole no WhatsApp do cliente.', severity: 'success' })
     }
-  }, [states, allItems, clientPhones, clientGroups, allClients])
+  }, [states, allItems, clientPhones, clientGroups, cadastro])
 
   const handleSendReminderFor = useCallback((itemId: number, clientName: string) => {
     handleRemindClient(itemId, clientName)
@@ -2116,7 +2134,7 @@ export default function App() {
   // ── Adicionar item avulso ─────────────────────────────
   const ultimoIdRef = useRef(0)
 
-  const addItem = useCallback((clientName: string, title: string, type: import('./types').ContentType, date: Date, status: Status, responsible?: string, notes?: string, footageLink?: string, roteiroLink?: string, deliveryDate?: number, horaPostagem?: string) => {
+  const addItem = useCallback((clientName: string, title: string, type: import('./types').ContentType, date: Date, status: Status, responsible?: string, notes?: string, footageLink?: string, roteiroLink?: string, deliveryDate?: number, horaPostagem?: string, apenasEntrega?: boolean) => {
     // Id pelo relógio, mas nunca repetido: o "Distribuir mês" cria vários cards
     // no mesmo milissegundo, e dois com o mesmo id virariam um só.
     const newId = Math.max(Date.now(), ultimoIdRef.current + 1)
@@ -2141,7 +2159,7 @@ export default function App() {
       return next
     })
     setStates(prev => {
-      const next = { ...prev, [newId]: { status, title, link: '', caption: '', notes: notes ?? '', ...(responsible ? { responsible } : {}), ...(footageLink ? { footageLink } : {}), ...(roteiroLink ? { roteiroLink } : {}), ...(deliveryDate ? { deliveryDate } : {}), ...(horaPostagem ? { horaPostagem } : {}) } }
+      const next = { ...prev, [newId]: { status, title, link: '', caption: '', notes: notes ?? '', ...(responsible ? { responsible } : {}), ...(footageLink ? { footageLink } : {}), ...(roteiroLink ? { roteiroLink } : {}), ...(deliveryDate ? { deliveryDate } : {}), ...(horaPostagem ? { horaPostagem } : {}), ...(apenasEntrega ? { apenasEntrega } : {}) } }
       localStorage.setItem('sm_states', JSON.stringify(next))
       syncToCloud('sm_states', next)
       return next
@@ -2543,23 +2561,6 @@ export default function App() {
     }, 0)
   }, [])
 
-  // ── Excluir cliente ───────────────────────────────────
-
-  const deleteClient = useCallback((name: string) => {
-    setExtraClients(prev => {
-      const next = prev.filter(c => c.name !== name)
-      localStorage.setItem('sm_extra_clients', JSON.stringify(next))
-      syncToCloud('sm_extra_clients', next)
-      return next
-    })
-    setHiddenClients(prev => {
-      const next = [...prev, name]
-      localStorage.setItem('sm_hidden_clients', JSON.stringify(next))
-      syncToCloud('sm_hidden_clients', next)
-      return next
-    })
-  }, [])
-
   // ── Desativar / ativar cliente (some de todo o painel; nada é apagado) ──
   const mudarAtivacao = useCallback((ids: string[], desativar: boolean) => {
     setDesativados(prev => {
@@ -2568,6 +2569,22 @@ export default function App() {
       return next
     })
   }, [currentUser])
+
+  /**
+   * Reativar pela lista "Todos os clientes". Quem tinha sido excluído do cadastro
+   * antigo não tem mais entrada na lista — ela volta aqui, com a mesma chave dos
+   * conteúdos dele. (A saída da carteira quem limpa é a aba Clientes.)
+   */
+  const reativarCliente = useCallback((nome: string) => {
+    mudarAtivacao([nome], false)
+    setExtraClients(prev => {
+      if ([...CLIENTS, ...prev].some(c => clientKey(c.name) === clientKey(nome))) return prev
+      const next = [...prev, { name: nome, postsPerMonth: 0, reelsPerMonth: 0 }]
+      localStorage.setItem('sm_extra_clients', JSON.stringify(next))
+      syncToCloud('sm_extra_clients', next)
+      return next
+    })
+  }, [mudarAtivacao])
 
   // ── Distribuir todos os clientes de uma vez ───────────
 
@@ -2606,7 +2623,7 @@ export default function App() {
   const reordenarFila = useCallback((modo: 'completo' | 'empurrar', capacidade?: Capacidade, recolocar?: number[]): number => {
     const st = statesRef.current
     const limite = Date.now() - 30 * 86_400_000
-    const itens = allItemsRef.current.filter(it => isRealWork(it, st[it.i]) && it.dt.getTime() >= limite)
+    const itens = soPostagem(allItemsRef.current, st).filter(it => isRealWork(it, st[it.i]) && it.dt.getTime() >= limite)
     const lista = reordenarEntregas({ itens, states: st, capacidade: capacidade ?? carregarCapacidade(), hoje: new Date(), modo, recolocar: new Set(recolocar ?? []) })
     for (const x of lista) updateItem(x.id, { deliveryDate: x.entrega })
     return lista.length
@@ -2998,7 +3015,7 @@ export default function App() {
       awaitingInt,        // 13 IA
     ]
     // 33 Aprovar e programar: quantos o cliente aprovou e esperam o Social.
-    badges[33] = aguardandoSocial(allItems, states).length
+    badges[33] = aguardandoSocial(itensPostagem, states).length
     return badges
     // `currentUser` e `now` entram na conta (o badge de "Meu Dia" é o alerta
     // DAQUELE usuário): sem eles, quem entrasse via troca de usuário continuava
@@ -3047,9 +3064,9 @@ export default function App() {
     { label: 'Studio',      icon: <AutoFixHighIcon />,   mobileOnly: false, hidden: true,  mobileHidden: true  }, // 18 — removida do painel (2026-09-28)
     { label: 'Performance', icon: <QueryStatsIcon />,    mobileOnly: false, hidden: true,  mobileHidden: true  }, // 19 — removida do painel (2026-09-28)
     { label: 'Datas',       icon: <CelebrationIcon />,  mobileOnly: false, hidden: true,  mobileHidden: true  }, // 20 — removida do painel (2026-09-28)
-    { label: 'Radar',       icon: <RadarIcon />,        mobileOnly: false, hidden: false, mobileHidden: true, highlight: false  }, // 21
+    { label: 'Radar',       icon: <RadarIcon />,        mobileOnly: false, hidden: true,  mobileHidden: true, highlight: false  }, // 21 — removida do painel (2026-12-16)
     { label: 'Onboarding',  icon: <RocketLaunchIcon />, mobileOnly: false, hidden: true,  mobileHidden: true  }, // 22
-    { label: 'Entregas',    icon: <PhonelinkIcon />,   mobileOnly: false, hidden: false, mobileHidden: true  }, // 23
+    { label: 'Entregas',    icon: <PhonelinkIcon />,   mobileOnly: false, hidden: true,  mobileHidden: true  }, // 23 — removida do painel (2026-12-16)
     // 24 — ambiente de marca do PESQ. O ícone é a própria logo: na sidebar ela
     // é o que diferencia "uma aba do painel" de "a área daquele cliente".
     { label: 'PESQ',        icon: <PesqNavIcon />,     mobileOnly: false, hidden: true,  mobileHidden: false }, // 24 — removida do painel (2026-09-28)
@@ -3060,12 +3077,12 @@ export default function App() {
     // 26 — produção de vídeo do Kaique em tempo real, para a liderança (sócios +
     // head). Nasce da cobrança do Pradox por "quantos vídeos foram feitos"; o
     // `hidden` dinâmico esconde a aba de todos os outros. Mostra no mobile ("Mais").
-    { label: 'Vídeos dos editores', icon: <OndemandVideoIcon />, mobileOnly: false, hidden: !canViewProducaoKaique(currentUser ?? ''), mobileHidden: false }, // 26
+    { label: 'Vídeos dos editores', icon: <OndemandVideoIcon />, mobileOnly: false, hidden: true, mobileHidden: true }, // 26 — removida do painel (2026-12-16)
     // 27 e 28 — produção de artes por designer (Jhones, Julio), em tempo real, para
     // os sócios (Pradox e Testa). Mesmo formato da aba de vídeo do Kaique; conta
     // artes APROVADAS. `hidden` dinâmico esconde de todos os outros.
-    { label: 'Artes Jhones', icon: <PaletteIcon />, mobileOnly: false, hidden: !canViewProducaoDesigners(currentUser ?? ''), mobileHidden: false }, // 27
-    { label: 'Artes Julio',  icon: <PaletteIcon />, mobileOnly: false, hidden: !canViewProducaoDesigners(currentUser ?? ''), mobileHidden: false }, // 28
+    { label: 'Artes Jhones', icon: <PaletteIcon />, mobileOnly: false, hidden: true, mobileHidden: true }, // 27 — removida do painel (2026-12-16)
+    { label: 'Artes Julio',  icon: <PaletteIcon />, mobileOnly: false, hidden: !canViewArtesJulio(currentUser ?? ''), mobileHidden: false }, // 28 — sócios + Arthur (roles.ts)
     // 29 — fechamento do mês dos designers (trava o montante p/ pagamento).
     // Mesma liderança das abas de produção.
     { label: 'Fechamento', icon: <EventAvailableIcon />, mobileOnly: false, hidden: !canViewProducaoDesigners(currentUser ?? ''), mobileHidden: false }, // 29
@@ -3125,8 +3142,9 @@ export default function App() {
     // deles vive em Produções (filtros Tipo/Encarregado) e na "Minha esteira".
     // Mesmo dia: saiu Onboarding (22), a pedido do dono.
     { key: 'operacao',  label: 'Operação',     tabs: [31, 7, 0, 4, 37, 33, 32, 36, 9] },
-    { key: 'clientes',  label: 'Clientes',     tabs: [6, 38, 30, 21, 23] },
-    { key: 'equipe',    label: 'Equipe',       tabs: [12, 25, 26, 27, 28, 29] },
+    // 2026-12-16: saíram Radar (21), Entregas (23), Vídeos dos editores (26) e Artes Jhones (27).
+    { key: 'clientes',  label: 'Clientes',     tabs: [6, 38, 30] },
+    { key: 'equipe',    label: 'Equipe',       tabs: [12, 25, 28, 29] },
     { key: 'trafego',   label: 'Tráfego',      tabs: [34] },
     { key: 'comercial', label: 'Comercial',    tabs: [35, 39] },
   ]
@@ -3137,13 +3155,13 @@ export default function App() {
   const renderTab = () => {
     // Enquanto o efeito acima não devolve ao Meu Dia, a aba bloqueada não pisca.
     switch (tabBlocked ? 0 : tab) {
-      case 0:  return <MeuDiaTab items={allItems} itensProducao={itensProducao} states={states} allClients={allClients} currentUser={currentUser} now={now} roteiros={roteiros} clientFolders={clientFolders} clientHashtags={clientHashtags} onStatusChange={setStatus} onUpdate={updateItem} onTabChange={setTab} onQuickAddClient={(name) => { const n = name.trim(); if (n && !allClients.some(c => c.name.toLowerCase() === n.toLowerCase())) addClient({ name: n, postsPerMonth: 0, reelsPerMonth: 0 }) }} />
+      case 0:  return <MeuDiaTab items={allItems} itensProducao={itensProducao} states={states} allClients={allClients} currentUser={currentUser} now={now} roteiros={roteiros} clientFolders={clientFolders} clientHashtags={clientHashtags} onStatusChange={setStatus} onUpdate={updateItem} onTabChange={setTab} onQuickAddClient={(name) => { const n = name.trim(); if (n && !cadastro.some(c => clientKey(c.name) === clientKey(n))) addClient({ name: n, postsPerMonth: 0, reelsPerMonth: 0 }) }} />
       case 1:  return <TodayTab    {...sharedProps} now={now} onBulkSendToClient={handleBulkSendToClient} clientPhones={clientPhones} />
       case 2:  return <AgendaTab   {...sharedProps} now={now} />
       case 3:  return <KanbanTab   items={allItems} states={states} onStatusChange={setStatus} onDelete={deleteItem} onEdit={editItem} onUpdateState={updateItem} onAddItem={addItem} allClients={allClients} onSendToClient={sendToClientNow} onBulkSendToClient={handleBulkSendToClient} clientColors={clientColors} clientPhones={clientPhones} />
       case 4:  return <ProducaoTab semVisaoEquipe={!isSocio(currentUser)} items={allItems} states={states} onStatusChange={setStatus} onDelete={deleteItem} onEdit={editItem} onUpdateState={updateItem} onAddItem={addItem} onDuplicate={duplicateItem} allClients={allClients} onSendToClient={sendToClientNow} onSendToReview={handleSendToReview} onAutoDetected={handleAutoDetected} onReviewNotify={handleReviewNotify} onAppendHistory={appendHistory} boardRequest={producaoBoard} onBoardRequestDone={clearProducaoBoard} publishFolders={publishFolders} onBulkSendToClient={handleBulkSendToClient} onRemindClient={handleRemindClient} clientColors={clientColors} clientHashtags={clientHashtags} captionTemplates={captionTemplates} onSaveHashtags={setClientHashtags} onSaveTemplates={setCaptionTemplates} currentUser={currentUser} roteiros={roteiros} clientFolders={clientFolders} onUpdateRoteiro={updateRoteiro} onImportRoteiroBatch={importRoteiroBatch} onDeleteManyRoteiros={deleteManyRoteiros} onAddRoteiro={addRoteiroAndDistribute} onAddManyRoteiros={(cn, list, y, m) => addManyRoteirosAndDistribute(cn, list, y, m)} />
       case 5:  return <CalendarTab items={filteredItems} states={states} now={now} onStatusChange={setStatus} onUpdate={updateItem} onDelete={deleteItem} onEdit={editItem} onDuplicate={duplicateItem} clientColors={clientColors} clientHashtags={clientHashtags} onSaveHashtags={setClientHashtags} onReschedule={rescheduleItem} onAddItem={addItem} allClients={allClients} />
-      case 6:  return <ClientsTab  items={allItems} states={states} roteiros={roteiros} clientFolders={clientFolders} clientColors={clientColors} allClients={allClients} onAddRoteiro={addRoteiroAndDistribute} onAddManyRoteiros={addManyRoteirosAndDistribute} onBulkCreate={createAndDistributeMany} onDistributeAll={distributeAll} onStartNewMonth={startNewMonth} onAddClient={addClient} onDeleteClient={deleteClient} desativados={nomesDesativados(desativados)} podeDesativar={isSocio(currentUser)} onDesativar={id => mudarAtivacao([id], true)} onAtivar={id => mudarAtivacao([id], false)} onRemoveRoteiro={removeRoteiroAndRedistribute} onRedistribute={redistributeClient} onClearDistribution={clearDistribution} onSetClientFolder={setClientFolder} onSetClientColor={setClientColor} onClientFocus={setFocusClient} onStatusChange={setStatus} onBulkSendToClient={handleBulkSendToClient} clientPhones={clientPhones} onSetClientPhone={setClientPhone} clientGroups={clientGroups} onSetClientGroup={setClientGroup} publishFolders={publishFolders} onSetPublishFolder={setPublishFolder} />
+      case 6:  return <ClientsTab  items={itensPostagem} states={states} roteiros={roteiros} clientFolders={clientFolders} clientColors={clientColors} allClients={cadastro} onAddRoteiro={addRoteiroAndDistribute} onAddManyRoteiros={addManyRoteirosAndDistribute} onBulkCreate={createAndDistributeMany} onDistributeAll={distributeAll} onStartNewMonth={startNewMonth} onAddClient={addClient} todos={{ base: CLIENTS, extras: extraClients, foraDoPainel, reativados }} podeDesativar={isSocio(currentUser) || cargoDe(currentUser) === 'social'} onDesativar={id => mudarAtivacao([id], true)} onReativar={reativarCliente} onRemoveRoteiro={removeRoteiroAndRedistribute} onRedistribute={redistributeClient} onClearDistribution={clearDistribution} onSetClientFolder={setClientFolder} onSetClientColor={setClientColor} onClientFocus={setFocusClient} onStatusChange={setStatus} onBulkSendToClient={handleBulkSendToClient} clientPhones={clientPhones} onSetClientPhone={setClientPhone} clientGroups={clientGroups} onSetClientGroup={setClientGroup} publishFolders={publishFolders} onSetPublishFolder={setPublishFolder} />
       case 7:
         // Dashboard por cargo (2026-09-28): sócio vê a operação inteira; Social
         // Media, o Resumo sem visão de equipe; quem produz, o dashboard PRÓPRIO.
@@ -3189,7 +3207,7 @@ export default function App() {
       case 23: return <EntregasTab items={allItems} states={states} now={now} />
       case 24: return <PesqCentral currentUser={currentUser ?? ''} syncVersion={pesqSyncVersion} restaurando={restoringData} />
       case 25: return canViewDesignerManagement(currentUser ?? '')
-        ? <DesignersTab items={itensProducao} states={states} allClients={allClients} now={now} />
+        ? <DesignersTab items={itensProducao} states={states} allClients={cadastro} now={now} />
         : <Box sx={{ display:'flex', alignItems:'center', justifyContent:'center', height:'50vh', flexDirection:'column', gap:2 }}>
             <Typography sx={{ fontSize:'2rem' }}>🔒</Typography>
             <Typography sx={{ fontWeight:700, color:'text.secondary' }}>Acesso restrito</Typography>
@@ -3209,7 +3227,7 @@ export default function App() {
             <Typography sx={{ fontWeight:700, color:'text.secondary' }}>Acesso restrito</Typography>
             <Typography sx={{ fontSize:'0.78rem', color:'text.disabled' }}>Somente os sócios veem a produção de artes.</Typography>
           </Box>
-      case 28: return canViewProducaoDesigners(currentUser ?? '')
+      case 28: return canViewArtesJulio(currentUser ?? '')
         ? <ProducaoArtesTab items={itensProducao} states={states} allClients={allClients} now={now} currentUser={currentUser ?? ''} designer="julio" onReatribuir={(id, m) => reatribuir([id], m)} />
         : <Box sx={{ display:'flex', alignItems:'center', justifyContent:'center', height:'50vh', flexDirection:'column', gap:2 }}>
             <Typography sx={{ fontSize:'2rem' }}>🔒</Typography>
@@ -3230,15 +3248,15 @@ export default function App() {
       case 39:
         return <FinanceiroAtalhoTab />
       case 38:
-        return <UltimaPostagemTab items={allItems} states={states} clients={allClients.map(c => c.name)} now={now} />
+        return <UltimaPostagemTab items={itensPostagem} states={states} clients={allClients.map(c => c.name)} now={now} />
       case 37:
         return <EsteiraRoteirosTab clients={allClients.map(c => c.name)} now={now} />
       case 36:
-        return <CronogramaTab items={allItems} states={states} clients={allClients.map(c => c.name)} now={now} />
+        return <CronogramaTab items={itensPostagem} states={states} clients={cadastro.map(c => c.name)} now={now} />
       case 33:
         return (
           <AgendamentoTab
-            items={allItems} states={states}
+            items={itensPostagem} states={states}
             clients={allClients.map(c => c.name).sort()}
             podeConectar={isSocio(currentUser)}
             onProgramar={id => setStatus(id, 9)}
@@ -3283,8 +3301,8 @@ export default function App() {
         }
         return (
           <CalendarioPostagem
-            items={allItems} states={states} now={now}
-            clients={allClients.map(c => c.name).sort()}
+            items={itensPostagem} states={states} now={now}
+            clients={cadastro.map(c => c.name).sort()}
             podeRemarcar={isSocio(currentUser) || cargoDe(currentUser) === 'social'}
             onReschedule={remarcarNoCalendario}
             onEditarConteudo={editarConteudo}
@@ -3292,10 +3310,10 @@ export default function App() {
             onReordenar={reordenarFila}
             idsCriadosAMao={new Set(customItems.map(i => i.i))}
             onAbrirProducao={() => setTab(4)}
-            planos={allClients}
+            planos={cadastro}
             podeExcluirTudo={isSocio(currentUser)}
             onAdicionar={n => adicionarNoCalendario([n])}
-            arquivados={customItems.filter(i => deletedSet.has(i.i))}
+            arquivados={soPostagem(customItems.filter(i => deletedSet.has(i.i)), states)}
             onRestaurar={restaurarItem}
             onExcluirDefinitivo={isSocio(currentUser) ? excluirDefinitivo : undefined}
             onProgramar={id => setStatus(id, 9)}
@@ -4322,7 +4340,7 @@ export default function App() {
         <MonthlyReportModal
           open={reportOpen}
           onClose={() => { setReportOpen(false); setReportInitialClient(undefined) }}
-          items={allItems}
+          items={itensPostagem}
           states={states}
           allClients={allClients}
           clientPhones={clientPhones}
@@ -4335,7 +4353,7 @@ export default function App() {
           <WhatsAppReportCard
             open={waReportOpen}
             onClose={() => setWaReportOpen(false)}
-            items={allItems}
+            items={itensPostagem}
             states={states}
             allClients={allClients}
             clientPhones={clientPhones}
@@ -4345,7 +4363,7 @@ export default function App() {
 
         {/* ── ClientFocusModal ─────────────────────────── */}
         <ClientFocusModal
-          client={focusClient ? (allClients.find(c => c.name === focusClient) ?? null) : null}
+          client={focusClient ? (cadastro.find(c => c.name === focusClient) ?? null) : null}
           items={allItems}
           states={states}
           clientFolders={clientFolders}

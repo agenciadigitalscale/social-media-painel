@@ -19,7 +19,7 @@ import {
   carregarCarteira, salvarCarteira, ativoNoMes, naCarteira,
   type PrefMesStore, type CarteiraStore,
 } from '../lib/planejamentoMes'
-import { clientesComConteudoNoMes, nomeCliente, nomeDoCliente, visiveisNoMes } from '../lib/clientes'
+import { nomeCliente, nomeDoCliente } from '../lib/clientes'
 import { carregarCapacidade, salvarCapacidade, cargaPorDia, ROTULO_FRENTE, type Capacidade } from '../lib/datasEntrega'
 import PadraoDialog from './calendario/PadraoDialog'
 import DistribuirDialog from './calendario/DistribuirDialog'
@@ -178,12 +178,6 @@ export default function CalendarioPostagem({ items, states, now, clients, podeRe
   const freelancer = clienteSel ? naCarteira(carteira, clienteSel).tipo === 'freelancer' : false
   // Carteira mensal: quem está ativo no mês recebe conteúdo novo (distribuir, criar).
   const clientesDoMes = useMemo(() => clients.filter(c => ativoNoMes(carteira, c, anoRef, mesRef)), [clients, carteira, anoRef, mesRef])
-  // No filtro, a regra única do painel (lib/clientes): ativo OU com conteúdo no mês —
-  // cliente com trabalho no mês não some do Calendário enquanto aparece na Produção.
-  const visiveisDoMes = useMemo(
-    () => visiveisNoMes(clients, carteira, clientesComConteudoNoMes(items, states, anoRef, mesRef), anoRef, mesRef),
-    [clients, carteira, items, states, anoRef, mesRef],
-  )
   const etiquetasBase = useMemo(() => etiquetasConhecidas(baseEtiquetas, items.flatMap(it => states[it.i]?.tags ?? [])), [baseEtiquetas, items, states])
   const usoEtiquetas = useMemo(() => {
     const m = new Map<string, number>()
@@ -472,7 +466,7 @@ export default function CalendarioPostagem({ items, states, now, clients, podeRe
         <Filtro rotulo="Cliente" value={cliente} onChange={setCliente} largura={200}>
           <MenuItem value="todos" sx={{ fontSize: '0.75rem' }}>Todos os clientes</MenuItem>
           {/* Carteira do mês; o escolhido continua na lista mesmo fora dela, para não sumir da tela. */}
-          {[...new Set([...visiveisDoMes.map(v => v.id), ...(clienteSel ? [clienteSel] : [])])].sort((a, b) => nomeCliente(a, carteira).localeCompare(nomeCliente(b, carteira))).map(c => (
+          {[...new Set([...clientesDoMes, ...(clienteSel ? [clienteSel] : [])])].sort((a, b) => nomeCliente(a, carteira).localeCompare(nomeCliente(b, carteira))).map(c => (
             <MenuItem key={c} value={c} sx={{ fontSize: '0.75rem' }}>
               {nomeCliente(c, carteira)}{naCarteira(carteira, c).tipo === 'freelancer' ? ' · freelancer' : ''}{!clientesDoMes.includes(c) ? ' · fora da carteira' : ''}
             </MenuItem>

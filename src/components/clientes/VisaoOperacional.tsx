@@ -42,7 +42,9 @@ interface Props {
   onOrdenacao: (o: 'manual' | 'az' | 'za') => void
   onNovo: () => void
   onEditar: (cliente: string) => void
-  onRemover: (cliente: string) => void
+  onTodos: () => void
+  /** Ausente = quem está na tela não pode desativar cliente. */
+  onDesativar?: (cliente: string) => void
   onVerConteudos: (cliente: string) => void
   acoes: (cliente: string) => AcaoCliente[]
   rodape?: ReactNode
@@ -112,7 +114,6 @@ export default function VisaoOperacional(p: Props) {
         <Box sx={{ flex: 1, overflowY: 'auto', p: 1, display: 'flex', flexDirection: 'column', gap: 0.5, minHeight: 120 }}>
           {lista.map(c => {
             const ativo = c.name === atual
-            const selo = SELO[seloDoCliente(visoes.get(c.name)?.alertas ?? [])]
             const seg = p.carteira[c.name]?.segmento ?? c.subnicho ?? (c.nicho === 'gastronomico' ? 'Gastronômico' : '')
             return (
               <Box key={c.name} {...clickable(() => { setSelecionado(c.name); setTodosAlertas(false) })} aria-current={ativo || undefined}
@@ -126,7 +127,6 @@ export default function VisaoOperacional(p: Props) {
                   <Typography noWrap sx={{ fontSize: { xs: '0.8rem', xl: '0.88rem' }, fontWeight: 700, color: DS.t1 }}>{nomeDe(c.name)}</Typography>
                   {seg && <Typography noWrap sx={{ fontSize: { xs: '0.68rem', xl: '0.74rem' }, color: DS.t3 }}>{seg}</Typography>}
                 </Box>
-                <Tooltip title={selo.rotulo}><Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: selo.cor, flexShrink: 0 }} /></Tooltip>
               </Box>
             )
           })}
@@ -135,6 +135,7 @@ export default function VisaoOperacional(p: Props) {
 
         <Box sx={{ p: 1.2, borderTop: `1px solid ${DS.border}`, display: 'flex', flexDirection: 'column', gap: 0.8 }}>
           <Button variant="contained" fullWidth startIcon={<AddIcon />} onClick={p.onNovo} sx={{ fontWeight: 800 }}>Novo cliente</Button>
+          <Button variant="outlined" fullWidth onClick={p.onTodos} sx={{ fontWeight: 700, color: DS.t1, borderColor: DS.border, '&:hover': { borderColor: DS.borderHov, bgcolor: DS.surfaceAlt } }}>Todos os clientes</Button>
           {p.rodape}
         </Box>
       </Box>
@@ -145,7 +146,7 @@ export default function VisaoOperacional(p: Props) {
           cliente={cliente} nome={nomeDe(cliente.name)} v={v} carteira={p.carteira} padroes={p.padroes}
           proxGravacao={proximaGravacao(gravacoes, cliente.name, agora)}
           todosAlertas={todosAlertas} onTodosAlertas={() => setTodosAlertas(x => !x)}
-          onEditar={() => p.onEditar(cliente.name)} onRemover={() => p.onRemover(cliente.name)}
+          onEditar={() => p.onEditar(cliente.name)} onDesativar={p.onDesativar && (() => p.onDesativar!(cliente.name))}
           onVerConteudos={() => p.onVerConteudos(cliente.name)} acoes={p.acoes(cliente.name)}
         />
       ) : (
@@ -194,7 +195,7 @@ function Kpi({ titulo, info, valor, linhas }: { titulo: string; info: string; va
 function Detalhe(props: {
   cliente: Client; nome: string; v: VisaoCliente; carteira: CarteiraStore; padroes: PadroesStore
   proxGravacao: number | null; todosAlertas: boolean; onTodosAlertas: () => void
-  onEditar: () => void; onRemover: () => void; onVerConteudos: () => void; acoes: AcaoCliente[]
+  onEditar: () => void; onDesativar?: () => void; onVerConteudos: () => void; acoes: AcaoCliente[]
 }) {
   const { cliente, nome, v, carteira, padroes } = props
   const cad = carteira[cliente.name]
@@ -236,11 +237,10 @@ function Detalhe(props: {
         </Box>
         <Box sx={{ display: 'flex', gap: 0.8, alignItems: 'center', flexWrap: 'wrap' }}>
           <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.7, px: 1.3, height: 30, borderRadius: '999px', border: `1px solid ${selo.cor}66`, bgcolor: `${selo.cor}14` }}>
-            <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: selo.cor }} />
             <Typography sx={{ fontSize: '0.74rem', fontWeight: 800, color: DS.t1 }}>{selo.rotulo}</Typography>
           </Box>
           <Button size="small" variant="outlined" onClick={props.onEditar} sx={{ color: DS.t1, borderColor: DS.border, fontWeight: 700, '&:hover': { borderColor: DS.borderHov, bgcolor: DS.surfaceAlt } }}>Editar</Button>
-          <Button size="small" variant="outlined" onClick={props.onRemover} sx={{ color: DS.redSoft, borderColor: `${DS.red}55`, fontWeight: 700, '&:hover': { borderColor: DS.red, bgcolor: `${DS.red}14` } }}>Remover cliente</Button>
+          {props.onDesativar && <Button size="small" variant="outlined" onClick={props.onDesativar} sx={{ color: DS.redSoft, borderColor: `${DS.red}55`, fontWeight: 700, '&:hover': { borderColor: DS.red, bgcolor: `${DS.red}14` } }}>Desativar cliente</Button>}
         </Box>
       </Box>
 

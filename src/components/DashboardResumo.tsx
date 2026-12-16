@@ -15,9 +15,7 @@ import { donoDoCard } from '../lib/access'
 import { carregarAtribuicoes, carregarPaineis } from '../lib/paineis'
 import { NAME_MAP, getDisplayName } from '../lib/users'
 import { computeOnboardingSummary } from '../lib/onboarding'
-import { computeResumo, summarizeBriefings, summarizeEntregas, type AreaStats, type BriefingsRemote, type RecordingLite } from '../lib/resumo'
-import { useViewerEvents } from '../lib/viewerEvents'
-import { computeClientScore, getBand } from './ClientRadar'
+import { computeResumo, summarizeBriefings, type AreaStats, type BriefingsRemote, type RecordingLite } from '../lib/resumo'
 import { clickable } from '../shared/a11y'
 
 interface Props {
@@ -28,7 +26,7 @@ interface Props {
   onTabChange: (tab: number) => void
   onDetalhado: () => void
   /**
-   * Social Media (2026-09-28): sem Radar e sem o grupo Equipe — carga por pessoa
+   * Social Media (2026-09-28): sem o grupo Equipe — carga por pessoa
    * e filas de Editor/Design são visão de equipe, só de sócio. Sem "Visão
    * detalhada" também: ela compara clientes e mostra desempenho da equipe.
    */
@@ -36,7 +34,7 @@ interface Props {
 }
 
 // Índices das abas no `navItems` do App (posicionais).
-const TAB = { producoes: 4, clientes: 6, gravacoes: 9, equipe: 12, radar: 21, entregas: 23, briefings: 30 }
+const TAB = { producoes: 4, clientes: 6, gravacoes: 9, equipe: 12, briefings: 30 }
 
 const NEUTRO = '#C8CED8'
 
@@ -57,25 +55,6 @@ export default function DashboardResumo({ items, states, allClients, now, onTabC
       recordings: loadRecordings(),
     })
   }, [items, states, allClients, now])
-
-  // Radar: o MESMO cálculo da aba (computeClientScore), sem regra paralela.
-  const radar = useMemo(() => {
-    const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-    const scores = allClients.map(c => computeClientScore(c, items, states, now, monthKey).total)
-    const media = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0
-    const out = { media, bom: 0, atencao: 0, risco: 0 }
-    for (const sc of scores) {
-      const band = getBand(sc)
-      if (band === 'risk') out.risco++
-      else if (band === 'attention') out.atencao++
-      else out.bom++
-    }
-    return out
-  }, [allClients, items, states, now])
-
-  // Entregas: eventos da tela do cliente (mesma fonte da aba Entregas).
-  const { events } = useViewerEvents()
-  const entregas = useMemo(() => summarizeEntregas(events, now), [events, now])
 
   // Briefings: a mesma lista que a aba Briefings busca.
   const [briefingsRemote, setBriefingsRemote] = useState<BriefingsRemote | null>(null)
@@ -190,22 +169,6 @@ export default function DashboardResumo({ items, states, allClients, now, onTabC
           </Box>
         </Resumo>
 
-        {!semVisaoEquipe && (
-        <Resumo titulo="Radar" onOpen={() => onTabChange(TAB.radar)}
-          numero={radar.media} legenda="saúde média dos clientes">
-          <BarraEmpilhada partes={[
-            { cor: DS.green, n: radar.bom },
-            { cor: DS.amber, n: radar.atencao },
-            { cor: DS.red, n: radar.risco },
-          ]} />
-          <Box sx={{ display: 'flex', gap: 2.5, mt: 1.6, flexWrap: 'wrap' }}>
-            <Legenda cor={DS.green} rotulo="Bom" n={radar.bom} />
-            <Legenda cor={DS.amber} rotulo="Atenção" n={radar.atencao} />
-            <Legenda cor={DS.red} rotulo="Em risco" n={radar.risco} />
-          </Box>
-        </Resumo>
-        )}
-
         <Resumo titulo="Briefings" onOpen={() => onTabChange(TAB.briefings)}
           numero={briefings ? briefings.preenchido : 0}
           legenda={briefings ? `de ${briefings.total} preenchidos` : 'carregando…'}>
@@ -223,14 +186,6 @@ export default function DashboardResumo({ items, states, allClients, now, onTabC
               </Box>
             </>
           ) : <Vazio texto={briefingsErro ? 'Não foi possível carregar.' : 'Carregando…'} />}
-        </Resumo>
-
-        <Resumo titulo="Entregas" onOpen={() => onTabChange(TAB.entregas)}
-          numero={entregas.opened} legenda="aberturas pelo cliente · 7 dias">
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1 }}>
-            <MiniNumero rotulo="Criativos que rodaram" n={entregas.played} cor={entregas.played > 0 ? DS.green : DS.t1} />
-            <MiniNumero rotulo="Com falha" n={entregas.failedItems} cor={entregas.failedItems > 0 ? DS.red : DS.t1} />
-          </Box>
         </Resumo>
       </Grupo>
 

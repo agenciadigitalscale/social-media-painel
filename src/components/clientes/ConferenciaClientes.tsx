@@ -27,7 +27,6 @@ export default function ConferenciaClientes({ conferencia, nomeDe }: {
   return (
     <Box sx={{ borderRadius: '12px', border: `1px solid ${DS.amber}55`, bgcolor: DS.surface, px: { xs: 1.4, xl: 2 }, py: 1 }}>
       <Box {...clickable(() => setAberto(v => !v))} aria-expanded={aberto} sx={{ display: 'flex', alignItems: 'center', gap: 1, cursor: 'pointer' }}>
-        <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: DS.amber, flexShrink: 0 }} />
         <Typography sx={{ flex: 1, fontSize: { xs: '0.76rem', xl: '0.86rem' }, fontWeight: 700, color: DS.t1 }}>
           Conferência de clientes · {total} ponto{total === 1 ? '' : 's'} para olhar
         </Typography>
@@ -49,7 +48,7 @@ export default function ConferenciaClientes({ conferencia, nomeDe }: {
             <Typography sx={titulo}>Conteúdo em mês fora da carteira</Typography>
             {foraDaCarteira.map(f => (
               <Typography key={f.id} sx={linha}>
-                <b style={{ color: DS.t1 }}>{f.nome}</b> — {f.cards} card{f.cards === 1 ? '' : 's'} em {f.meses.map(rotuloMes).join(', ')}. Aparece com o selo "fora da carteira"; se ele segue cliente, ajuste a entrada/saída em Editar.
+                <b style={{ color: DS.t1 }}>{f.nome}</b> — {f.cards} card{f.cards === 1 ? '' : 's'} em {f.meses.map(rotuloMes).join(', ')}. Não entra nos filtros; se ele segue cliente, reative em "Todos os clientes".
               </Typography>
             ))}
           </>

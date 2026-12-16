@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { nomeCliente, resolverCliente, clientesComConteudoNoMes, visiveisNoMes, conferirClientes, clientesRemovidos, voltarParaCarteira } from '../clientes'
+import { nomeCliente, resolverCliente, clientesNaCarteira, conferirClientes, todosOsClientes, voltarParaCarteira } from '../clientes'
+import { buildRoster } from '../clientRoster'
 import type { ContentItem } from '../../types'
 import type { CarteiraStore } from '../planejamentoMes'
 
@@ -32,18 +33,6 @@ describe('cadastro oficial de clientes', () => {
     expect(resolverCliente('Outro', so, c2)).toBeUndefined()
   })
 
-  it('cliente fora da carteira COM conteúdo no mês continua visível, com aviso', () => {
-    const out = visiveisNoMes(ids, carteira, clientesComConteudoNoMes(items, {}, 2026, 9), 2026, 9)
-    expect(out).toContainEqual({ id: 'Compostela', foraDaCarteira: true })
-    expect(out).toContainEqual({ id: 'Aventur', foraDaCarteira: false })
-  })
-
-  it('fora da carteira e SEM conteúdo não aparece; quem ainda vai entrar também não', () => {
-    const out = visiveisNoMes(ids, carteira, clientesComConteudoNoMes(items, {}, 2026, 7), 2026, 7).map(v => v.id)
-    expect(out).not.toContain('Compostela')
-    expect(out).not.toContain('Cerise Flores')
-  })
-
   it('conferência aponta órfão, conteúdo fora da carteira e duplicado — sem corrigir', () => {
     const r = conferirClientes({ items, states: {}, ids, arquivados: ['LuzioPan'], carteira })
     expect(r.orfaos).toEqual([{ nome: 'Fazendinha', cards: 1 }])
@@ -56,20 +45,48 @@ describe('cadastro oficial de clientes', () => {
     expect(r.orfaos.map(o => o.nome)).not.toContain('LuzioPan')
   })
 
-  it('removidos: quem já saiu no mês de hoje, mais recente primeiro; quem sai no futuro ainda não', () => {
-    const c: CarteiraStore = {
-      A: { tipo: 'mensal', saida: '2026-07' },
-      B: { tipo: 'mensal', saida: '2026-10', nome: 'Bê' },
-      C: { tipo: 'mensal', saida: '2026-11' },
-      D: { tipo: 'mensal' },
-    }
-    const r = clientesRemovidos(['A', 'B', 'C', 'D'], c, new Date(2026, 9, 20))
-    expect(r).toEqual([{ id: 'B', nome: 'Bê', saida: '2026-10' }, { id: 'A', nome: 'A', saida: '2026-07' }])
-  })
-
   it('voltar para a carteira tira só a saída — nome, tipo e entrada ficam', () => {
     const c: CarteiraStore = { X: { tipo: 'freelancer', nome: 'Xis', entrada: '2026-03', saida: '2026-08' } }
     expect(voltarParaCarteira(c, 'X').X).toEqual({ tipo: 'freelancer', nome: 'Xis', entrada: '2026-03' })
     expect(voltarParaCarteira(c, 'Y')).toBe(c)
+  })
+})
+
+describe('carteira ativa e "Todos os clientes"', () => {
+  const cli = (name: string) => ({ name, postsPerMonth: 4, reelsPerMonth: 4 })
+
+  it('filtro: quem já saiu fica fora; quem sai ou entra depois continua', () => {
+    const c: CarteiraStore = {
+      Saiu: { tipo: 'mensal', saida: '2026-12' }, SaiDepois: { tipo: 'mensal', saida: '2027-01' },
+      Entra: { tipo: 'mensal', entrada: '2027-01' },
+    }
+    expect(clientesNaCarteira(['Saiu', 'SaiDepois', 'Entra', 'Sempre'].map(cli), c, '2026-12').map(x => x.name)).toEqual(['SaiDepois', 'Entra', 'Sempre'])
+  })
+
+  it('lista todos, sem repetir, com classificação e situação', () => {
+    const r = todosOsClientes({
+      base: [cli('Aventur'), cli("Frango d'Água")], extras: [cli('Avulso'), cli('Compostela')],
+      foraDoPainel: ['Frango d’Água', 'Excluído Antigo'], reativados: [],
+      carteira: { Avulso: { tipo: 'freelancer' }, Compostela: { tipo: 'mensal', saida: '2026-05', nome: 'Compostela Grill' } },
+      hoje: new Date(2026, 11, 16),
+    })
+    const de = (id: string) => r.filter(x => x.id === id)
+    expect(de('Aventur')).toEqual([{ id: 'Aventur', nome: 'Aventur', tipo: 'mensal', ativo: true }])
+    expect(de('Avulso')[0]).toMatchObject({ tipo: 'freelancer', ativo: true })
+    expect(de("Frango d'Água")[0].ativo).toBe(false)
+    expect(de('Frango d’Água')).toEqual([])
+    expect(de('Compostela')[0]).toMatchObject({ nome: 'Compostela Grill', ativo: false, saida: '2026-05' })
+    expect(de('Excluído Antigo')[0].ativo).toBe(false)
+    expect(de('LuzioPan')[0].ativo).toBe(false) // arquivado no código
+    expect(de('teste')).toEqual([])
+    expect(r.findIndex(x => !x.ativo)).toBe(r.filter(x => x.ativo).length)
+  })
+
+  it('reativar vence o arquivado e o excluído antigo', () => {
+    const r = todosOsClientes({ base: [], extras: [cli('LuzioPan')], foraDoPainel: ['Velho'], reativados: ['LuzioPan', 'Velho'], carteira: {}, hoje: new Date(2026, 11, 16) })
+    expect(r.find(x => x.id === 'LuzioPan')!.ativo).toBe(true)
+    expect(r.find(x => x.id === 'Velho')!.ativo).toBe(true)
+    expect(buildRoster([], [cli('LuzioPan')], [], ['LuzioPan']).map(x => x.name)).toEqual(['LuzioPan'])
+    expect(buildRoster([], [cli('LuzioPan')], []).map(x => x.name)).toEqual([])
   })
 })

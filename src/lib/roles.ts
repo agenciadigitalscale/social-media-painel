@@ -50,7 +50,8 @@ const ABAS_DO_CARGO: Record<Cargo, number[] | 'todas'> = {
   socio:  'todas',
   // Social Media: conteúdo e clientes, sem visão de equipe (Radar, Equipe,
   // Fechamento, produção individual) e sem as filas de Editor/Design.
-  social: [0, 1, 2, 4, 6, 7, 9, 23, 30, 32, 33, 36, 38],
+  // 2026-12-16: saiu a 23 (Entregas), removida do painel para todos.
+  social: [0, 1, 2, 4, 6, 7, 9, 30, 32, 33, 36, 38],
   // Copy: a esteira dela é a de Roteiros; legendas no Meu Dia.
   copy:   [0, 7, 30, 31],
   // Editor: só os vídeos dele — esteira, editor, gravações, calendário.
@@ -106,12 +107,17 @@ export const ABA_ROTEIROS = 37
 export const VEEM_ENTREGAS_DO_TIME: readonly string[] = ['arthur']
 export const ABA_ENTREGAS_DO_TIME = 25
 
+/** 28 Artes Julio: sócios + quem o dono liberou por nome (2026-12-16: Arthur). Só esta aba — o Fechamento segue só de sócio. */
+export const VEEM_ARTES_JULIO: readonly string[] = ['arthur']
+export const ABA_ARTES_JULIO = 28
+
 export function getUserPerms(username: string): Permissions {
   let p = permissoesDo(cargoDe(username))
   const u = (username ?? '').toLowerCase().trim()
   if (GESTORES_DE_TRAFEGO.includes(u)) p = { ...p, hiddenTabs: p.hiddenTabs.filter(i => i !== ABA_PAINEL_TRAFEGO) }
   if (EQUIPE_ROTEIROS.includes(u)) p = { ...p, hiddenTabs: p.hiddenTabs.filter(i => i !== ABA_ROTEIROS) }
   if (VEEM_ENTREGAS_DO_TIME.includes(u)) p = { ...p, hiddenTabs: p.hiddenTabs.filter(i => i !== ABA_ENTREGAS_DO_TIME) }
+  if (VEEM_ARTES_JULIO.includes(u)) p = { ...p, hiddenTabs: p.hiddenTabs.filter(i => i !== ABA_ARTES_JULIO) }
   return p
 }
 
@@ -141,7 +147,12 @@ export function canViewProducaoKaique(username: string): boolean {
   return isSocio(username)
 }
 
-/** Abas "Artes Jhones/Julio" e "Fechamento" — só sócio. */
+/** Aba "Artes Julio" — sócios e quem está em VEEM_ARTES_JULIO. */
+export function canViewArtesJulio(username: string): boolean {
+  return isSocio(username) || VEEM_ARTES_JULIO.includes((username ?? '').toLowerCase().trim())
+}
+
+/** "Fechamento" — só sócio. */
 export function canViewProducaoDesigners(username: string): boolean {
   return isSocio(username)
 }

@@ -42,14 +42,13 @@ import {
   ordenarClientes, moverNaOrdem, chaveMes, rotuloMes, type CarteiraStore, type ClienteNaCarteira,
 } from '../lib/planejamentoMes'
 import { EVENTO_PADRAO, carregarPadroes, salvarPadroes, padraoDo, type PadroesStore } from '../lib/padraoEditorial'
-import { clientesComConteudoNoMes, clientesRemovidos, conferirClientes, nomeCliente, voltarParaCarteira } from '../lib/clientes'
+import { conferirClientes, nomeCliente, todosOsClientes, voltarParaCarteira } from '../lib/clientes'
 import { ARCHIVED_CLIENTS } from '../lib/clientRoster'
 import ConferenciaClientes from './clientes/ConferenciaClientes'
-import ClientesRemovidos from './clientes/ClientesRemovidos'
-import ClientesDesativados from './clientes/ClientesDesativados'
+import TodosClientesDialog from './clientes/TodosClientesDialog'
 import PadraoDialog from './calendario/PadraoDialog'
 import VisaoOperacional from './clientes/VisaoOperacional'
-import { InicialCliente, NovoClienteDialog, EditarClienteDialog, RemoverClienteDialog, type NovoCliente } from './clientes/CadastroCliente'
+import { InicialCliente, NovoClienteDialog, EditarClienteDialog, type NovoCliente } from './clientes/CadastroCliente'
 
 const ClientContextModal = lazy(() => import('./ClientContextModal'))
 
@@ -76,12 +75,11 @@ interface Props {
   onDistributeAll: (year: number, month: number) => void
   onStartNewMonth: (year: number, month: number) => void
   onAddClient: (client: Client) => void
-  onDeleteClient: (clientName: string) => void
-  /** Clientes desativados (somem do painel inteiro) — lib/clientesDesativados. */
-  desativados?: string[]
+  /** De onde sai a lista "Todos os clientes" (ativos + desativados). */
+  todos: { base: readonly Client[]; extras: readonly Client[]; foraDoPainel: readonly string[]; reativados: readonly string[] }
   podeDesativar?: boolean
   onDesativar?: (clientName: string) => void
-  onAtivar?: (clientName: string) => void
+  onReativar?: (clientName: string) => void
   onRemoveRoteiro: (clientName: string, id: string) => void
   onRedistribute: (clientName: string, year: number, month: number) => void
   onClearDistribution: (clientName: string, year: number, month: number) => void
@@ -100,8 +98,8 @@ interface Props {
 
 export default function ClientsTab({
   items, states, roteiros, clientFolders, clientColors, allClients: clientesDoCadastro,
-  onAddRoteiro, onAddManyRoteiros, onBulkCreate, onDistributeAll, onStartNewMonth, onAddClient, onDeleteClient,
-  desativados = [], podeDesativar = false, onDesativar, onAtivar,
+  onAddRoteiro, onAddManyRoteiros, onBulkCreate, onDistributeAll, onStartNewMonth, onAddClient,
+  todos, podeDesativar = false, onDesativar, onReativar,
   onRemoveRoteiro, onRedistribute, onClearDistribution, onSetClientFolder, onClientFocus,
   onStatusChange, onBulkSendToClient,
   clientPhones, onSetClientPhone,
@@ -122,7 +120,7 @@ export default function ClientsTab({
   }, [])
   const [novoAberto, setNovoAberto] = useState(false)
   const [editandoCliente, setEditandoCliente] = useState<string | null>(null)
-  const [removendoCliente, setRemovendoCliente] = useState<string | null>(null)
+  const [todosAberto, setTodosAberto] = useState(false)
   const [padraoCliente, setPadraoCliente] = useState<string | null>(null)
   const salvarNaCarteira = (nome: string, c: ClienteNaCarteira) => {
     const next = { ...carteira, [nome]: c }
@@ -151,7 +149,6 @@ export default function ClientsTab({
   const [newClientReels, setNewClientReels] = useState(4)
   const [newClientType, setNewClientType] = useState<'mensal' | 'freelancer'>('mensal')
   const [newClientSocial, setNewClientSocial] = useState(true)
-  const [deleteConfirmClient, setDeleteConfirmClient] = useState<string | null>(null)
   const [showHidden, setShowHidden] = useState(false)
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'mensal' | 'freelancer'>('all')
 
@@ -241,19 +238,11 @@ export default function ClientsTab({
   }
 
   // ── Item 3: Delete from month onwards ────────────────────
-  const [clientDeletedFrom, setClientDeletedFrom] = useState<Record<string, string>>(() => {
+  const [clientDeletedFrom] = useState<Record<string, string>>(() => {
     try { return JSON.parse(localStorage.getItem('sm_client_deleted_from') ?? '{}') } catch { return {} }
   })
-  const [deleteFromConfirm, setDeleteFromConfirm] = useState<string | null>(null)
   const [clientOptionsAnchor, setClientOptionsAnchor] = useState<HTMLElement | null>(null)
   const [clientOptionsName, setClientOptionsName] = useState<string | null>(null)
-
-  function deleteClientFromMonth(name: string) {
-    const next = { ...clientDeletedFrom, [name]: monthKey }
-    setClientDeletedFrom(next)
-    localStorage.setItem('sm_client_deleted_from', JSON.stringify(next))
-    setDeleteFromConfirm(null)
-  }
 
   // Traz para a carteira sincronizada o que a aba antiga guardava só neste navegador.
   useEffect(() => {
@@ -283,19 +272,15 @@ export default function ClientsTab({
   const hiddenThisMonth = monthHidden[monthKey] ?? []
   const hiddenClientList = allClients.filter(c => hiddenThisMonth.includes(c.name))
 
-  // Clientes com conteúdo no mês (data de postagem, a mesma do Calendário).
-  const comConteudoNoMes = useMemo(() => clientesComConteudoNoMes(items, states, viewYear, viewMonth), [items, states, viewYear, viewMonth])
-
   const visibleClients = useMemo(() => {
     return allClients.filter(c => {
       if (!showHidden && hiddenThisMonth.includes(c.name)) return false
       // Carteira mensal: entrou depois / saiu antes deste mês → fora (o histórico fica).
-      // Exceção (regra única do painel, lib/clientes): com conteúdo no mês ele aparece,
-      // com o selo "fora da carteira" — não some daqui enquanto aparece na Produção.
-      if (!showHidden && situacaoNoMes(carteira, c.name, viewYear, viewMonth) !== 'ativo' && !comConteudoNoMes.has(c.name)) return false
+      // Quem já saiu e ainda tem conteúdo no mês aparece na Conferência, logo acima da lista.
+      if (!showHidden && situacaoNoMes(carteira, c.name, viewYear, viewMonth) !== 'ativo') return false
       return true
     })
-  }, [allClients, showHidden, hiddenThisMonth, carteira, viewYear, viewMonth, comConteudoNoMes])
+  }, [allClients, showHidden, hiddenThisMonth, carteira, viewYear, viewMonth])
 
   const conferencia = useMemo(
     () => conferirClientes({ items, states, ids: clientesDoCadastro.map(c => c.name), arquivados: ARCHIVED_CLIENTS, carteira }),
@@ -455,6 +440,17 @@ export default function ClientsTab({
     }
   }
 
+  const listaCompleta = useMemo(() => todosOsClientes({ ...todos, carteira, hoje: new Date() }), [todos, carteira])
+  const desativar = (id: string) => {
+    if (window.confirm(`Desativar "${nomeCliente(id, carteira)}"?\n\nO cliente sai da carteira ativa e dos filtros, e os conteúdos dele deixam de aparecer no painel. Nada é apagado: cadastro e histórico ficam guardados, e em "Todos os clientes" dá para reativar.`)) onDesativar?.(id)
+  }
+  // Reativar desfaz as duas formas de estar fora: desativado e "saiu da carteira em…".
+  const reativar = (id: string) => {
+    const next = voltarParaCarteira(carteira, id)
+    if (next !== carteira) { setCarteira(next); salvarCarteira(next) }
+    onReativar?.(id)
+  }
+
   const mudarOrdenacao = (v: 'manual' | 'az' | 'za') => {
     setOrdenacao(v)
     try { localStorage.setItem('sm_clientes_ordenacao', v) } catch { /* sem armazenamento */ }
@@ -466,10 +462,8 @@ export default function ClientsTab({
 
       {/* Valem em qualquer modo da aba (visão operacional, cards, tabela). */}
       <ConferenciaClientes conferencia={conferencia} nomeDe={id => nomeCliente(id, carteira)} />
-      <ClientesRemovidos removidos={clientesRemovidos(clientesDoCadastro.map(c => c.name), carteira, new Date())}
-        onVoltar={id => { const next = voltarParaCarteira(carteira, id); setCarteira(next); salvarCarteira(next) }} />
-      <ClientesDesativados desativados={desativados} nomeDe={id => nomeCliente(id, carteira)}
-        podeAtivar={podeDesativar && !!onAtivar} onAtivar={id => onAtivar?.(id)} />
+      <TodosClientesDialog open={todosAberto} clientes={listaCompleta} podeMudar={podeDesativar}
+        onClose={() => setTodosAberto(false)} onDesativar={desativar} onReativar={reativar} />
 
       {layoutView === 'visao' && (<>
         <Typography sx={{ fontSize: { xs: '0.66rem', xl: '0.72rem' }, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: DS.accent }}>
@@ -484,7 +478,8 @@ export default function ClientsTab({
           ordenacao={ordenacao} onOrdenacao={mudarOrdenacao}
           onNovo={() => setNovoAberto(true)}
           onEditar={setEditandoCliente}
-          onRemover={setRemovendoCliente}
+          onTodos={() => setTodosAberto(true)}
+          onDesativar={podeDesativar ? desativar : undefined}
           onVerConteudos={onClientFocus}
           acoes={nome => [
             { rotulo: 'Ver conteúdos', onClick: () => onClientFocus(nome) },
@@ -566,6 +561,12 @@ export default function ClientsTab({
           sx={{ fontWeight: 700, fontSize: '0.65rem', whiteSpace: 'nowrap' }}
         >
           Novo cliente
+        </Button>
+        <Button
+          size="small" variant="outlined" onClick={() => setTodosAberto(true)}
+          sx={{ fontWeight: 700, fontSize: '0.65rem', whiteSpace: 'nowrap', color: DS.t1, borderColor: DS.border, '&:hover': { borderColor: DS.borderHov, bgcolor: DS.surfaceAlt } }}
+        >
+          Todos os clientes
         </Button>
       </Box>
 
@@ -842,7 +843,6 @@ export default function ClientsTab({
                   </Box>
                   {/* Ações */}
                   <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-                    <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: riskColor, boxShadow: `0 0 5px ${riskColor}60` }} />
                   </Box>
                 </Box>
               )
@@ -975,7 +975,6 @@ export default function ClientsTab({
                     </Box>
                     <Tooltip title={`Saúde operacional ${client.healthScore}/100`} placement="left">
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.4, cursor: 'default' }}>
-                        <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: healthColor, flexShrink: 0 }} />
                         <Typography sx={{ fontSize: { md: '0.62rem', xl: '0.68rem' }, fontWeight: 700, color: healthColor }}>
                           {client.healthScore}
                         </Typography>
@@ -1246,29 +1245,16 @@ export default function ClientsTab({
             <DeleteOutlineIcon sx={{ fontSize: 15, color: 'rgba(247,247,245,0.35)' }} />
             <Typography sx={{ fontSize: '0.72rem', color: 'rgba(247,247,245,0.65)' }}>Ocultar neste mês</Typography>
           </MenuItem>,
-          <MenuItem key="delete-from" onClick={() => {
-            setRemovendoCliente(clientOptionsName)
-            setClientOptionsAnchor(null); setClientOptionsName(null)
-          }} sx={{ gap: 1.2, fontSize: '0.72rem', py: 0.9 }}>
-            <DeleteOutlineIcon sx={{ fontSize: 15, color: DS.red }} />
-            <Box>
-              <Typography sx={{ fontSize: '0.72rem', color: DS.red }}>Remover cliente</Typography>
-              <Typography sx={{ fontSize: '0.58rem', color: 'rgba(239,68,68,0.5)' }}>Escolhe o mês · o histórico fica</Typography>
-            </Box>
-          </MenuItem>,
           podeDesativar && onDesativar && (
             <MenuItem key="desativar" onClick={() => {
               const id = clientOptionsName
-              const nome = carteira[id]?.nome ?? id
               setClientOptionsAnchor(null); setClientOptionsName(null)
-              if (window.confirm(`Desativar "${nome}"?
-
-O cliente e TODOS os conteúdos dele somem do painel (Produções, Calendário, Agendamento, Meu Dia…). Nada é apagado: em Clientes → "Clientes desativados" dá para ativar de novo.`)) onDesativar(id)
+              desativar(id)
             }} sx={{ gap: 1.2, fontSize: '0.72rem', py: 0.9 }}>
               <Box sx={{ width: 15, textAlign: 'center', color: DS.red }}>⏻</Box>
               <Box>
                 <Typography sx={{ fontSize: '0.72rem', color: DS.red }}>Desativar cliente</Typography>
-                <Typography sx={{ fontSize: '0.58rem', color: 'rgba(239,68,68,0.5)' }}>Some de todo o painel · dá para ativar depois</Typography>
+                <Typography sx={{ fontSize: '0.58rem', color: 'rgba(239,68,68,0.5)' }}>Cadastro e histórico ficam · dá para reativar</Typography>
               </Box>
             </MenuItem>
           ),
@@ -1305,62 +1291,6 @@ O cliente e TODOS os conteúdos dele somem do painel (Produções, Calendário, 
         <DialogActions sx={{ px: 2, pb: 1.5 }}>
           <Button size="small" onClick={() => setRenamingClient(null)}>Cancelar</Button>
           <Button size="small" variant="contained" onClick={applyRenameClient} sx={{ fontWeight: 700 }}>Salvar</Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* ── Dialog: Confirmar remover a partir deste mês ─ */}
-      <Dialog open={!!deleteFromConfirm} onClose={() => setDeleteFromConfirm(null)} maxWidth="xs" fullWidth
-        PaperProps={{ sx: { bgcolor: 'rgba(11,11,11,0.97)', backdropFilter: 'blur(40px)', border: '1px solid rgba(239,68,68,0.15)', borderRadius: '20px' } }}>
-        <DialogTitle sx={{ pb: 0.5 }}>
-          <Typography variant="subtitle1" fontWeight={700} color="error.main">Remover a partir de {MONTH_NAMES[viewMonth]}/{String(viewYear).slice(2)}</Typography>
-        </DialogTitle>
-        <DialogContent sx={{ pt: 1 }}>
-          <Typography variant="body2" color="text.secondary">
-            <strong style={{ color: '#fff' }}>{deleteFromConfirm}</strong> não aparecerá mais em{' '}
-            <strong style={{ color: DS.accent }}>{MONTH_NAMES[viewMonth]}/{String(viewYear).slice(2)}</strong> e meses futuros.
-          </Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ mt: 0.8, display: 'block', fontSize: '0.62rem' }}>
-            Meses anteriores não são afetados. Para restaurar, edite o tipo do cliente.
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ px: 2, pb: 1.5 }}>
-          <Button size="small" onClick={() => setDeleteFromConfirm(null)}>Cancelar</Button>
-          <Button
-            size="small" variant="contained" color="error"
-            onClick={() => deleteFromConfirm && deleteClientFromMonth(deleteFromConfirm)}
-            sx={{ fontWeight: 700 }}
-          >
-            Remover
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* ── Dialog: Confirmar exclusão de cliente ──────── */}
-      <Dialog open={!!deleteConfirmClient} onClose={() => setDeleteConfirmClient(null)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ pb: 0.5 }}>
-          <Typography variant="subtitle1" fontWeight={700} color="error.main">Excluir cliente</Typography>
-        </DialogTitle>
-        <DialogContent sx={{ pt: 1 }}>
-          <Typography variant="body2" color="text.secondary">
-            Tem certeza que deseja remover <strong style={{ color: '#fff' }}>{deleteConfirmClient}</strong> da lista de clientes ativos?
-          </Typography>
-          <Typography variant="caption" color="error.main" sx={{ mt: 1, display: 'block' }}>
-            O histórico de conteúdos não será apagado.
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ px: 2, pb: 1.5 }}>
-          <Button size="small" onClick={() => setDeleteConfirmClient(null)}>Cancelar</Button>
-          <Button
-            size="small" variant="contained" color="error"
-            startIcon={<DeleteOutlineIcon />}
-            onClick={() => {
-              if (deleteConfirmClient) onDeleteClient(deleteConfirmClient)
-              setDeleteConfirmClient(null)
-            }}
-            sx={{ fontWeight: 700 }}
-          >
-            Excluir
-          </Button>
         </DialogActions>
       </Dialog>
 
@@ -1841,17 +1771,6 @@ O cliente e TODOS os conteúdos dele somem do painel (Produções, Calendário, 
           onClose={() => setEditandoCliente(null)}
           onSalvar={c => { salvarNaCarteira(editandoCliente, c); setEditandoCliente(null) }}
           onAbrirPadrao={() => { setPadraoCliente(editandoCliente); setEditandoCliente(null) }}
-        />
-      )}
-
-      {removendoCliente && (
-        <RemoverClienteDialog
-          open={!!removendoCliente}
-          cliente={removendoCliente}
-          nomeExibido={carteira[removendoCliente]?.nome ?? removendoCliente}
-          mesAtual={chaveMes(viewYear, viewMonth)}
-          onClose={() => setRemovendoCliente(null)}
-          onConfirmar={ym => { salvarNaCarteira(removendoCliente, { ...naCarteira(carteira, removendoCliente), saida: ym }); setRemovendoCliente(null) }}
         />
       )}
 

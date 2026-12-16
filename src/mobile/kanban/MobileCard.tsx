@@ -14,6 +14,7 @@ import { NAME_MAP } from '../../lib/users'
 import { shouldShowDelivery } from '../../lib/cardDate'
 import { computeGlow } from './smartCard'
 import { nomeDoCliente } from '../../lib/clientes'
+import { ehApenasEntrega } from '../../lib/finalidade'
 
 const TYPE_EMOJI: Record<string, string> = { Post: '🖼', Reel: '🎬', Story: '⭐', Carrossel: '🗂', Feed: '📸' }
 
@@ -118,6 +119,7 @@ export default function MobileCard({ item, state, now, clientColor, dragging, ov
           <Typography sx={{ fontSize: '0.54rem', fontWeight: 850, color: typeColor(item.tp) }}>{item.tp}</Typography>
         </Box>
         {state.priority === 'alta' && <Typography sx={{ fontSize: '0.52rem', fontWeight: 900, color: DS.red }}>URGENTE</Typography>}
+        {ehApenasEntrega(state) && <Typography sx={{ fontSize: '0.52rem', fontWeight: 800, color: DS.t2 }} noWrap>Apenas entrega</Typography>}
         <Box sx={{ flex: 1 }} />
         <Typography sx={{ fontSize: '0.57rem', fontWeight: 850, color: dl.color, whiteSpace: 'nowrap' }}>{dl.urgent && '▲ '}{dl.label}</Typography>
       </Box>
