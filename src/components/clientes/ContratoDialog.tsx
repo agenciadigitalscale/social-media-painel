@@ -123,7 +123,7 @@ export default function ContratoDialog({ open, cliente, inicio = {}, onClose }: 
   const pendencias = pendenciasDoContrato(agencia, contratante, termos)
   const totais = totaisDoContrato(termos)
 
-  const gerar = async () => {
+  const gerar = async (semIA = false) => {
     salvarAgencia(agencia)
     setErro(''); setAviso(''); setPrevia(''); setEtapa('gerando')
     const ctrl = new AbortController()
@@ -137,7 +137,7 @@ export default function ContratoDialog({ open, cliente, inicio = {}, onClose }: 
           cliente, segmento: inicio.segmento ?? '', cidade: inicio.cidade ?? '', prazoMeses: termos.prazoMeses,
           socialMedia: termos.socialMedia, videos: termos.videos, posts: termos.posts, captacoes: termos.captacoes,
           trafego: termos.trafego, landing: termos.landing, pagamentoLanding: termos.pagamentoLanding,
-          servicosExtras: termos.servicosExtras, detalhes: termos.detalhes,
+          servicosExtras: termos.servicosExtras, detalhes: termos.detalhes, semIA,
         }),
       })
       if (!res.ok || !res.body) {
@@ -166,6 +166,7 @@ export default function ContratoDialog({ open, cliente, inicio = {}, onClose }: 
       const { texto: corpo, desconhecidos } = substituirTokens(clausulas, valoresDosTokens(contratante, termos))
       const doc = montarDocumento(agencia, contratante, termos, corpo)
       const avisos: string[] = []
+      if (semIA) avisos.push('Teste sem IA: este é o modelo-padrão completo, sem adaptar ao projeto (todas as cláusulas, inclusive de serviços não contratados). Para o contrato de verdade, use "Gerar contrato com IA".')
       if (stop === 'max_tokens') avisos.push('O texto ficou longo demais e pode ter sido cortado no fim — confira a última cláusula.')
       if (desconhecidos.length) avisos.push(`Trechos para completar à mão: ${desconhecidos.map(d => `{{${d}}}`).join(', ')}.`)
       setAviso(avisos.join(' '))
@@ -297,7 +298,8 @@ export default function ContratoDialog({ open, cliente, inicio = {}, onClose }: 
         {etapa === 'dados' && (<>
           <Button onClick={fechar} sx={{ color: DS.t2 }}>Cancelar</Button>
           {texto && <Button onClick={() => setEtapa('revisar')} sx={{ color: DS.t2 }}>Ver contrato salvo</Button>}
-          <Button variant="contained" disabled={pendencias.length > 0} onClick={gerar}>Gerar contrato com IA</Button>
+          <Button disabled={pendencias.length > 0} onClick={() => gerar(true)} sx={{ color: DS.t2 }}>Testar sem IA (grátis)</Button>
+          <Button variant="contained" disabled={pendencias.length > 0} onClick={() => gerar()}>Gerar contrato com IA</Button>
         </>)}
         {etapa === 'gerando' && (
           <Button onClick={() => abortRef.current?.abort()} sx={{ color: DS.t2 }}>Parar</Button>

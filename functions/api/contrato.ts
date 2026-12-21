@@ -15,7 +15,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { verifySession, type SessionEnv } from './_lib/session'
 import { usuarioDaSessao } from './_lib/access-policy'
 import { isSocio } from '../../src/lib/access'
-import { SISTEMA_CONTRATO, pedidoDoContrato, type ProjetoContrato } from './_lib/contratoModelo'
+import { MODELO_CLAUSULAS, SISTEMA_CONTRATO, pedidoDoContrato, type ProjetoContrato } from './_lib/contratoModelo'
 
 interface Env extends SessionEnv {
   ANTHROPIC_API_KEY?: string
@@ -62,11 +62,21 @@ export const onRequestPost: PagesFunction<Env> = async (ctx) => {
   const email = await verifySession(request.headers.get('Cookie'), env)
   if (!email) return json({ ok: false, error: 'Entre no painel de novo para gerar o contrato.' }, 401)
   if (!isSocio(usuarioDaSessao(email))) return json({ ok: false, error: 'Só os sócios geram contratos.' }, 403)
-  if (!env.ANTHROPIC_API_KEY) return json({ ok: false, error: 'ANTHROPIC_API_KEY não configurada no Cloudflare.' }, 503)
 
-  let projeto: ProjetoContrato | null = null
-  try { projeto = lerProjeto(await request.json()) } catch { /* corpo inválido */ }
+  let corpo: unknown = null
+  try { corpo = await request.json() } catch { /* corpo inválido */ }
+  const projeto = lerProjeto(corpo)
   if (!projeto) return json({ ok: false, error: 'Dados do projeto incompletos.' }, 400)
+
+  // Teste sem custo: o modelo-padrão inteiro, sem adaptar ao projeto e sem chamar a IA.
+  if ((corpo as { semIA?: unknown }).semIA === true) {
+    const linhas = [JSON.stringify({ t: MODELO_CLAUSULAS }), JSON.stringify({ fim: true, stop: 'end_turn' })].join('\n') + '\n'
+    return new Response(linhas, {
+      headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+    })
+  }
+
+  if (!env.ANTHROPIC_API_KEY) return json({ ok: false, error: 'ANTHROPIC_API_KEY não configurada no Cloudflare.' }, 503)
 
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY })
   const stream = client.beta.messages.stream({
