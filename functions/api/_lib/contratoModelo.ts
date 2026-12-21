@@ -47,6 +47,10 @@ k) suporte criativo e estratégico relacionado exclusivamente aos serviços cont
 
 1.2.5. A aprovação tácita não afasta a responsabilidade das partes por informações comprovadamente incorretas ou conteúdos contrários à legislação aplicável.
 
+1.2.6. Cada conteúdo contempla até 2 (duas) rodadas de ajustes, entendidas como correções pontuais sobre o material apresentado, solicitadas de uma só vez em cada rodada.
+
+1.2.7. Ajustes além desse limite, mudanças de direcionamento em relação ao briefing ou ao planejamento aprovado e alterações solicitadas após a aprovação serão tratados como novo conteúdo, podendo ser descontados da quantidade mensal contratada ou orçados à parte, mediante concordância entre as partes.
+
 ### 1.3. – DO DESENVOLVIMENTO DA LANDING PAGE
 
 1.3.1. O presente contrato contempla o desenvolvimento de 1 (uma) landing page institucional e comercial, pelo valor único de {{VALOR_LANDING}}, contratado adicionalmente aos honorários mensais.
@@ -101,9 +105,11 @@ k) suporte criativo e estratégico relacionado exclusivamente aos serviços cont
 
 1.6.1. Está incluída nos honorários a realização de {{QTD_CAPTACOES}} captação(ões) presencial(is) profissional(is) por mês.
 
-1.6.2. Os custos de deslocamento, incluindo combustível, pedágios, estacionamento e outras despesas necessárias à execução das captações, não estão incluídos nos honorários contratados.
+1.6.2. Os custos de deslocamento, hospedagem, alimentação e demais despesas necessárias à execução das captações, incluindo combustível, pedágios, estacionamento e passagens, não estão incluídos nos honorários contratados, independentemente da distância percorrida.
 
-1.6.3. As despesas serão de responsabilidade da CONTRATANTE, desde que previamente informadas e aprovadas entre as partes.
+1.6.3. As despesas serão de responsabilidade da CONTRATANTE, devendo ser previamente informadas pelo CONTRATADO e aprovadas pela CONTRATANTE antes da captação.
+
+1.6.4. As despesas aprovadas serão reembolsadas ao CONTRATADO ou pagas diretamente pela CONTRATANTE, conforme alinhado entre as partes, e não se confundem com os honorários mensais.
 
 ### 1.7. – DOS SERVIÇOS NÃO INCLUSOS
 
@@ -157,6 +163,10 @@ m) quaisquer outros serviços não previstos expressamente neste contrato.
 
 2.3. Os pagamentos poderão ser realizados por transferência bancária, PIX ou dinheiro, conforme os dados informados pelo CONTRATADO.
 
+2.3.1. Somente serão considerados válidos os pagamentos feitos em conta de titularidade do CONTRATADO. Pagamentos feitos a terceiros ou em contas não informadas pelo CONTRATADO não quitam os valores devidos.
+
+2.3.2. O CONTRATADO emitirá o documento fiscal correspondente aos valores recebidos, nos termos da legislação aplicável.
+
 2.4. Em caso de atraso, incidirá multa moratória de 2% (dois por cento) sobre o valor vencido, acrescida de juros de 1% (um por cento) ao mês, calculados proporcionalmente até a efetiva quitação, observada a legislação aplicável.
 
 2.4.1. O atraso superior a 5 (cinco) dias corridos autoriza o CONTRATADO, mediante comunicação à CONTRATANTE, a suspender temporariamente a execução dos serviços até a regularização do débito, observadas as disposições legais aplicáveis.
@@ -171,9 +181,13 @@ m) quaisquer outros serviços não previstos expressamente neste contrato.
 
 3.3. Durante a vigência, os honorários permanecerão devidos conforme as condições estabelecidas na Cláusula Segunda.
 
-3.4. Encerrado o prazo contratual, o instrumento será automaticamente finalizado, independentemente de aviso prévio.
+3.4. Com antecedência mínima de 30 (trinta) dias do término previsto, o CONTRATADO comunicará à CONTRATANTE, pelos canais oficiais, a proximidade do encerramento do contrato.
 
-3.5. A continuidade dos serviços dependerá de renovação ou formalização de novo acordo escrito entre as partes.
+3.5. Caso a CONTRATANTE manifeste por escrito, inclusive por WhatsApp ou e-mail, o interesse em dar continuidade aos serviços, o contrato será prorrogado por igual período, mantidas as mesmas condições, valores e escopo.
+
+3.5.1. Qualquer alteração de valores, escopo, quantidades ou demais condições na prorrogação será formalizada por meio de termo aditivo assinado pelas partes.
+
+3.5.2. Não havendo manifestação de continuidade até o término da vigência, o contrato será encerrado na data prevista, sem necessidade de nova comunicação.
 
 3.6. A conclusão antecipada de determinadas atividades, incluindo a entrega da landing page, não representa encerramento automático do contrato nem dispensa das demais obrigações assumidas.
 
@@ -182,6 +196,8 @@ m) quaisquer outros serviços não previstos expressamente neste contrato.
 4.1. O contrato poderá ser rescindido antecipadamente mediante acordo entre as partes ou nas hipóteses previstas neste instrumento e na legislação aplicável.
 
 4.2. Caso a CONTRATANTE solicite a rescisão antecipada sem justa causa ou motivo legalmente justificável, será devida ao CONTRATADO multa compensatória equivalente a 50% (cinquenta por cento) do valor dos honorários correspondentes ao período contratual restante ainda não vencido, observados os princípios da proporcionalidade, da boa-fé e os limites previstos na legislação aplicável.
+
+4.2.1. A solicitação de rescisão deverá ser comunicada por escrito com antecedência mínima de 30 (trinta) dias, durante os quais os serviços serão prestados e os honorários permanecerão devidos normalmente. A multa prevista no item anterior incidirá sobre o período restante após o término do aviso prévio.
 
 4.3. Permanecerão exigíveis os valores correspondentes aos serviços efetivamente prestados, as parcelas vencidas e não quitadas e os encargos moratórios eventualmente incidentes, vedada a cobrança em duplicidade.
 
@@ -244,6 +260,8 @@ m) quaisquer outros serviços não previstos expressamente neste contrato.
 9.5. A ausência de colaboração não afasta automaticamente o pagamento dos honorários correspondentes à disponibilidade da equipe e aos serviços efetivamente executados, observada a legislação aplicável.
 
 9.6. O CONTRATADO não responderá por atrasos comprovadamente decorrentes da ausência de informações, materiais, aprovações ou acessos necessários, ressalvadas suas responsabilidades legais.
+
+9.7. As quantidades de conteúdos e captações são mensais. Aquelas não utilizadas no mês por motivo atribuível à CONTRATANTE, como falta de materiais, de aprovação, de agenda ou de acesso, não se acumulam para os meses seguintes nem geram desconto nos honorários, salvo acordo escrito entre as partes.
 
 ## CLÁUSULA DÉCIMA – DA ENTREGA, REGISTRO E ACEITE DOS MATERIAIS
 
@@ -349,7 +367,7 @@ m) quaisquer outros serviços não previstos expressamente neste contrato.
 
 23.2. Poderão, de comum acordo, recorrer à mediação ou a outro método adequado de solução de conflitos, sem prejuízo do acesso ao Poder Judiciário.
 
-23.3. Fica eleito o foro da Comarca de Nazaré Paulista/SP para dirimir controvérsias decorrentes deste contrato, ressalvadas as hipóteses de competência legal obrigatória e os direitos assegurados pela legislação aplicável.
+23.3. Fica eleito o foro da Comarca de Atibaia/SP para dirimir controvérsias decorrentes deste contrato, ressalvadas as hipóteses de competência legal obrigatória e os direitos assegurados pela legislação aplicável.
 
 ## CLÁUSULA VIGÉSIMA QUARTA – DAS AUTORIZAÇÕES DE IMAGEM DE TERCEIROS
 
@@ -425,7 +443,29 @@ m) quaisquer outros serviços não previstos expressamente neste contrato.
 
 33.2. A CONTRATANTE reconhece que o desempenho dos conteúdos e campanhas poderá ser influenciado por fatores internos e externos alheios ao controle do CONTRATADO.
 
-33.3. Estas disposições não afastam responsabilidades legalmente atribuíveis ao CONTRATADO por seus próprios atos ou omissões.`
+33.3. Estas disposições não afastam responsabilidades legalmente atribuíveis ao CONTRATADO por seus próprios atos ou omissões.
+
+## CLÁUSULA TRIGÉSIMA QUARTA – DOS ACESSOS E DA TITULARIDADE DAS CONTAS
+
+34.1. Os perfis, páginas, contas de anúncios, gerenciadores de negócios e demais contas digitais utilizadas na execução dos serviços pertencem à CONTRATANTE, ainda que criados ou configurados pelo CONTRATADO.
+
+34.2. A CONTRATANTE concederá ao CONTRATADO os acessos necessários, preferencialmente por meio de permissões de parceiro ou de usuário, evitando o compartilhamento de senhas pessoais.
+
+34.3. O CONTRATADO utilizará os acessos exclusivamente para a execução dos serviços contratados e manterá sigilo sobre senhas e informações obtidas.
+
+34.4. No encerramento do contrato, por qualquer motivo, o CONTRATADO removerá seus acessos ou os devolverá à CONTRATANTE, sem retenção de contas, perfis ou ativos digitais, ressalvada a cobrança dos valores devidos pelos meios legais.
+
+34.5. Débitos, cobranças, restrições ou bloqueios das contas de anúncios e perfis da CONTRATANTE são de sua responsabilidade, salvo quando decorrentes de conduta comprovada do CONTRATADO.
+
+## CLÁUSULA TRIGÉSIMA QUINTA – DAS MÚSICAS, IMAGENS E RECURSOS DE TERCEIROS
+
+35.1. Nos conteúdos produzidos, o CONTRATADO utilizará músicas, imagens, fontes, efeitos e demais recursos provenientes de bancos licenciados, de uso livre ou disponibilizados pelas próprias plataformas de publicação, observadas as respectivas regras de uso.
+
+35.2. Áudios e músicas disponibilizados pelas plataformas, como as bibliotecas de áudio do Instagram e do Facebook, estão sujeitos às regras dessas plataformas, que podem restringir, silenciar ou remover o áudio a qualquer tempo, sem responsabilidade do CONTRATADO.
+
+35.3. Músicas, imagens, marcas, logotipos e demais materiais fornecidos ou indicados pela CONTRATANTE são de sua responsabilidade, nos termos da Cláusula Vigésima Sétima.
+
+35.4. O uso de músicas comerciais protegidas em anúncios pagos ou fora das plataformas dependerá de licenciamento específico, cujo custo, quando houver, será de responsabilidade da CONTRATANTE, mediante prévio alinhamento.`
 
 /** O que o navegador manda sobre o projeto — nada de CPF, CNPJ, endereço ou valor. */
 export interface ProjetoContrato {
@@ -447,7 +487,7 @@ export interface ProjetoContrato {
 export const SISTEMA_CONTRATO = `Você é advogado(a) brasileiro(a) especialista em contratos de prestação de serviços de marketing digital e redige para a agência (o CONTRATADO). Sua tarefa é adaptar o contrato-modelo da agência a um projeto específico, produzindo as cláusulas finais prontas para assinatura.
 
 Princípios:
-- O modelo é a base aprovada pela agência. Preserve sua estrutura, sua linguagem e todas as proteções do CONTRATADO: aprovação tácita em 24 horas, multa moratória e juros, suspensão por atraso, multa compensatória de 50% na rescisão sem justa causa, obrigação de meio, limitação de responsabilidade, regras de captação e reagendamento, pausas, confidencialidade, direitos autorais, foro. Nunca enfraqueça, suavize ou remova uma proteção da agência que continue aplicável.
+- O modelo é a base aprovada pela agência. Preserve sua estrutura, sua linguagem e todas as proteções do CONTRATADO: aprovação tácita em 24 horas, multa moratória e juros, suspensão por atraso, multa compensatória de 50% na rescisão sem justa causa, aviso prévio de 30 dias, limite de 2 rodadas de ajuste por conteúdo, quantidades mensais que não se acumulam, despesas de captação por conta da CONTRATANTE, renovação mediante confirmação com termo aditivo para mudança de condições, obrigação de meio, limitação de responsabilidade, regras de captação e reagendamento, pausas, confidencialidade, direitos autorais, foro. Nunca enfraqueça, suavize ou remova uma proteção da agência que continue aplicável.
 - Adapte o escopo ao que foi contratado. Serviço não contratado sai do objeto e das subcláusulas que só existem por causa dele (por exemplo, sem landing page: tire a menção no 1.1, as alíneas, a subcláusula 1.3 inteira, o 2.1.1, o 2.1.2, o 3.6 e o 4.8 na parte da landing, o 6.5; sem tráfego pago: tire a alínea do objeto, a subcláusula 1.4 inteira e as menções a anúncios e campanhas onde perderem sentido; sem captações: ajuste 1.1, 1.6 e a Cláusula Décima Quinta). Serviço não contratado deve aparecer, quando fizer sentido, na lista de serviços não inclusos (1.7).
 - Os detalhes do projeto são o que torna este contrato próprio deste cliente. Transforme cada detalhe relevante em redação contratual: inclua alíneas no objeto, crie subcláusulas ou cláusulas específicas (com obrigações, prazos, limites e responsabilidades claros) e ajuste o que for necessário para que nada do que foi combinado fique fora do contrato nem contradiga o restante. Sempre redija de forma a proteger o CONTRATADO, com termos precisos e verificáveis, sem promessas de resultado.
 - Ao incluir ou remover cláusulas, subcláusulas ou alíneas, renumere tudo em sequência e corrija as remissões internas (por exemplo, "conforme a Cláusula Segunda"). Cláusulas são nomeadas por extenso em maiúsculas (PRIMEIRA, SEGUNDA, … TRIGÉSIMA TERCEIRA, TRIGÉSIMA QUARTA…).

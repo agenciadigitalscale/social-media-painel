@@ -8,7 +8,7 @@ describe('modelo do contrato', () => {
     const usados = [...MODELO_CLAUSULAS.matchAll(/\{\{([A-Z0-9_]+)\}\}/g)].map(m => m[1])
     for (const t of usados) expect(TOKENS_CONTRATO).toContain(t)
     expect(MODELO_CLAUSULAS).not.toMatch(/\[[A-ZÀ-Ú ]{3,}\]/)
-    expect(MODELO_CLAUSULAS.match(/^## CLÁUSULA/gm)).toHaveLength(33)
+    expect(MODELO_CLAUSULAS.match(/^## CLÁUSULA/gm)).toHaveLength(35)
   })
   it('não carrega dado pessoal da agência', () => {
     expect(MODELO_CLAUSULAS + SISTEMA_CONTRATO).not.toMatch(/\d{3}\.\d{3}\.\d{3}-\d{2}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|@/)

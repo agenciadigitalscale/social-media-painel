@@ -1250,7 +1250,7 @@ Grupos hoje: Operação `[7,22,0,4,5,9]` · Clientes `[6,30,21,23]` · Equipe `[
 > **Contrato com IA (2026-12-21) — só sócio.** Aba Clientes: ação "Contrato" no cliente e opção "Gerar o
 > contrato agora" no Novo cliente (`clientes/ContratoDialog.tsx`). A IA (`/api/contrato`, Claude Opus 5.5,
 > streaming NDJSON, sessão + sócio SEMPRE) parte do modelo da agência (`functions/api/_lib/contratoModelo.ts`,
-> transcrito do PDF, 33 cláusulas) e adapta ao projeto: tira serviço não contratado, transforma os "Detalhes do
+> transcrito do PDF + 2 cláusulas novas, 35 no total; foro Atibaia) e adapta ao projeto: tira serviço não contratado, transforma os "Detalhes do
 > projeto" em cláusulas. ⚠️ **Ela nunca vê CPF/CNPJ/endereço nem valor:** escreve tokens (`{{MENSALIDADE}}`,
 > `{{CRONOGRAMA}}`… lista em `TOKENS_CONTRATO`) e `src/lib/contrato.ts` troca pelos valores (extenso, parcelas,
 > término) e monta qualificação e assinaturas. Token inventado fica visível + aviso. Dados da agência NÃO vão para
