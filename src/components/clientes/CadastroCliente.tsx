@@ -70,10 +70,13 @@ export interface NovoCliente {
   reels: number
   posts: number
   social: boolean
+  /** Abrir o contrato logo depois de criar (só sócio vê a opção). */
+  gerarContrato: boolean
 }
 
-export function NovoClienteDialog({ open, mesAtual, nomesExistentes, onClose, onCriar }: {
+export function NovoClienteDialog({ open, mesAtual, nomesExistentes, oferecerContrato = false, onClose, onCriar }: {
   open: boolean
+  oferecerContrato?: boolean
   /** Mês mostrado na tela — vem pré-escolhido como mês de entrada. */
   mesAtual: string
   nomesExistentes: string[]
@@ -90,10 +93,11 @@ export function NovoClienteDialog({ open, mesAtual, nomesExistentes, onClose, on
   const [reels, setReels] = useState('4')
   const [posts, setPosts] = useState('4')
   const [social, setSocial] = useState(true)
+  const [gerarContrato, setGerarContrato] = useState(true)
   useEffect(() => {
     if (!open) return
     setNome(''); setNicho('gastronomico'); setSegmento(''); setCidade(''); setTipo('mensal')
-    setEntrada(mesAtual); setPlano('4+4'); setReels('4'); setPosts('4'); setSocial(true)
+    setEntrada(mesAtual); setPlano('4+4'); setReels('4'); setPosts('4'); setSocial(true); setGerarContrato(true)
   }, [open, mesAtual])
   const escolherPlano = (p: PlanoEditorial) => {
     setPlano(p)
@@ -159,11 +163,19 @@ export function NovoClienteDialog({ open, mesAtual, nomesExistentes, onClose, on
           <Rotulo>SOCIAL MEDIA</Rotulo>
           <Opcoes valor={social ? 'sim' : 'nao'} onChange={v => setSocial(v === 'sim')} opcoes={[{ v: 'sim', r: 'Com Social Media' }, { v: 'nao', r: 'Sem Social Media' }]} />
         </Box>
+
+        {oferecerContrato && (
+          <Box>
+            <Rotulo>CONTRATO</Rotulo>
+            <Opcoes valor={gerarContrato ? 'sim' : 'nao'} onChange={v => setGerarContrato(v === 'sim')} opcoes={[{ v: 'sim', r: 'Gerar o contrato agora' }, { v: 'nao', r: 'Depois' }]} />
+            <Typography sx={{ fontSize: '0.66rem', color: DS.t3, mt: 0.6 }}>Abre o contrato em PDF personalizado pela IA logo depois de criar. Também fica em Contrato, no cliente.</Typography>
+          </Box>
+        )}
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose} sx={{ color: DS.t2 }}>Cancelar</Button>
         <Button variant="contained" disabled={!nome.trim() || repetido} onClick={() => onCriar({
-          nome: nome.trim(), nicho, segmento: segmento.trim(), cidade: cidade.trim(), tipo, entrada, plano, social,
+          nome: nome.trim(), nicho, segmento: segmento.trim(), cidade: cidade.trim(), tipo, entrada, plano, social, gerarContrato: oferecerContrato && gerarContrato,
           reels: Math.max(0, Math.round(Number(reels)) || 0), posts: Math.max(0, Math.round(Number(posts)) || 0),
         })}>
           {tipo === 'mensal' ? 'Criar e escolher os dias' : 'Criar cliente'}

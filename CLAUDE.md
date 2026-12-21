@@ -1247,6 +1247,16 @@ Grupos hoje: Operação `[7,22,0,4,5,9]` · Clientes `[6,30,21,23]` · Equipe `[
 > Lê os MESMOS cards do Calendário (`lib/cronograma.ts`, testado: data de postagem, título do card sem
 > prefixo, resumo Reel/Design/Feed) — atualiza sozinho. Logo = `/logotipo.png` (transparente) recortado.
 > Só sócio e Social (`roles.ts`, `TODAS_AS_ABAS` = 37). `semPrefixo` mudou para `lib/padraoEditorial.ts`.
+> **Contrato com IA (2026-12-21) — só sócio.** Aba Clientes: ação "Contrato" no cliente e opção "Gerar o
+> contrato agora" no Novo cliente (`clientes/ContratoDialog.tsx`). A IA (`/api/contrato`, Claude Opus 5.5,
+> streaming NDJSON, sessão + sócio SEMPRE) parte do modelo da agência (`functions/api/_lib/contratoModelo.ts`,
+> transcrito do PDF, 33 cláusulas) e adapta ao projeto: tira serviço não contratado, transforma os "Detalhes do
+> projeto" em cláusulas. ⚠️ **Ela nunca vê CPF/CNPJ/endereço nem valor:** escreve tokens (`{{MENSALIDADE}}`,
+> `{{CRONOGRAMA}}`… lista em `TOKENS_CONTRATO`) e `src/lib/contrato.ts` troca pelos valores (extenso, parcelas,
+> término) e monta qualificação e assinaturas. Token inventado fica visível + aviso. Dados da agência NÃO vão para
+> o git: `sm_contrato_agencia` (preenchido no diálogo); contratos em `sm_contratos` — as duas em `chaveSoDeSocio`,
+> `SYNC_KEYS` e ramo no `applyRemoteSync`. PDF no navegador com jsPDF carregado só no clique (`lib/contratoPdf.ts`).
+> Ao mudar o modelo, manter só tokens da lista (teste em `functions/api/_lib/__tests__/contratoModelo.test.ts`).
 > **Carteira ativa + finalidade (2026-12-16) — vale sobre as notas abaixo no que diverge.**
 > - **Carteira ativa = única lista dos filtros do painel.** No App, `allClients` é a carteira do mês
 >   (`clientesNaCarteira`) e `cadastro` é a lista completa (aba Clientes, contatos, nomes). Calendário e

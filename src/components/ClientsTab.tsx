@@ -49,6 +49,7 @@ import TodosClientesDialog from './clientes/TodosClientesDialog'
 import PadraoDialog from './calendario/PadraoDialog'
 import VisaoOperacional from './clientes/VisaoOperacional'
 import { InicialCliente, NovoClienteDialog, EditarClienteDialog, type NovoCliente } from './clientes/CadastroCliente'
+import ContratoDialog, { type InicioContrato } from './clientes/ContratoDialog'
 
 const ClientContextModal = lazy(() => import('./ClientContextModal'))
 
@@ -78,6 +79,8 @@ interface Props {
   /** De onde sai a lista "Todos os clientes" (ativos + desativados). */
   todos: { base: readonly Client[]; extras: readonly Client[]; foraDoPainel: readonly string[]; reativados: readonly string[] }
   podeDesativar?: boolean
+  /** Contrato com IA — só sócio. */
+  podeContrato?: boolean
   onDesativar?: (clientName: string) => void
   onReativar?: (clientName: string) => void
   onRemoveRoteiro: (clientName: string, id: string) => void
@@ -99,7 +102,7 @@ interface Props {
 export default function ClientsTab({
   items, states, roteiros, clientFolders, clientColors, allClients: clientesDoCadastro,
   onAddRoteiro, onAddManyRoteiros, onBulkCreate, onDistributeAll, onStartNewMonth, onAddClient,
-  todos, podeDesativar = false, onDesativar, onReativar,
+  todos, podeDesativar = false, podeContrato = false, onDesativar, onReativar,
   onRemoveRoteiro, onRedistribute, onClearDistribution, onSetClientFolder, onClientFocus,
   onStatusChange, onBulkSendToClient,
   clientPhones, onSetClientPhone,
@@ -122,6 +125,12 @@ export default function ClientsTab({
   const [editandoCliente, setEditandoCliente] = useState<string | null>(null)
   const [todosAberto, setTodosAberto] = useState(false)
   const [padraoCliente, setPadraoCliente] = useState<string | null>(null)
+  const [contratoDe, setContratoDe] = useState<{ nome: string; inicio: InicioContrato; depoisPadrao?: boolean } | null>(null)
+  const inicioDoContrato = (nome: string): InicioContrato => {
+    const c = clientesDoCadastro.find(x => x.name === nome)
+    const cart = carteira[nome]
+    return { segmento: cart?.segmento ?? c?.subnicho, cidade: cart?.cidade, videos: c?.reelsPerMonth, posts: c?.postsPerMonth, socialMedia: clientSocial[nome] ?? true }
+  }
   const salvarNaCarteira = (nome: string, c: ClienteNaCarteira) => {
     const next = { ...carteira, [nome]: c }
     setCarteira(next); salvarCarteira(next)
@@ -483,6 +492,7 @@ export default function ClientsTab({
           onVerConteudos={onClientFocus}
           acoes={nome => [
             { rotulo: 'Ver conteúdos', onClick: () => onClientFocus(nome) },
+            ...(podeContrato ? [{ rotulo: 'Contrato', onClick: () => setContratoDe({ nome, inicio: inicioDoContrato(nome) }) }] : []),
             { rotulo: 'Roteiros', onClick: () => setRoteiroClient(nome) },
             { rotulo: 'WhatsApp', onClick: () => { setPhoneEditClient(nome); setPhoneInput(clientPhones[nome] ?? ''); setGroupInput(clientGroups[nome] ?? '') } },
             { rotulo: 'Briefing', onClick: () => openBriefing(nome) },
@@ -1742,6 +1752,7 @@ export default function ClientsTab({
         open={novoAberto}
         mesAtual={chaveMes(viewYear, viewMonth)}
         nomesExistentes={clientesDoCadastro.map(c => c.name)}
+        oferecerContrato={podeContrato}
         onClose={() => setNovoAberto(false)}
         onCriar={(n: NovoCliente) => {
           onAddClient({ name: n.nome, postsPerMonth: n.posts, reelsPerMonth: n.reels, nicho: n.nicho, ...(n.segmento ? { subnicho: n.segmento } : {}) })
@@ -1756,10 +1767,17 @@ export default function ClientsTab({
             localStorage.setItem('sm_client_social', JSON.stringify(nextSocial))
           }
           setNovoAberto(false)
+          // Contrato primeiro (se pedido); o padrão (mensal) abre quando o contrato fechar.
+          if (n.gerarContrato) setContratoDe({ nome: n.nome, inicio: { segmento: n.segmento, cidade: n.cidade, videos: n.reels, posts: n.posts, socialMedia: n.social }, depoisPadrao: n.tipo === 'mensal' })
           // Mensal: segue direto para escolher os dias da semana do padrão.
-          if (n.tipo === 'mensal') setPadraoCliente(n.nome)
+          else if (n.tipo === 'mensal') setPadraoCliente(n.nome)
         }}
       />
+
+      {contratoDe && (
+        <ContratoDialog open cliente={contratoDe.nome} inicio={contratoDe.inicio}
+          onClose={() => { if (contratoDe.depoisPadrao) setPadraoCliente(contratoDe.nome); setContratoDe(null) }} />
+      )}
 
       {editandoCliente && (
         <EditarClienteDialog

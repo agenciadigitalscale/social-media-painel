@@ -60,6 +60,7 @@ import { MANUAIS_KEY, EXCLUIR_KEY } from './lib/producaoEditor'
 import { AJUSTE_MANUAL_KEY } from './lib/designerProducao'
 import { PADRAO_KEY, EVENTO_PADRAO } from './lib/padraoEditorial'
 import { ETIQUETAS_KEY } from './lib/etiquetas'
+import { AGENCIA_KEY, CONTRATOS_KEY, EVENTO_CONTRATOS } from './lib/contrato'
 import { DESATIVADOS_KEY, carregarDesativados, salvarDesativados, mesclarDesativados, nomesDesativados, nomesReativados, marcarDesativado, type DesativadosStore } from './lib/clientesDesativados'
 import { PREF_MES_KEY, CARTEIRA_KEY, ORDEM_KEY, carregarCarteira } from './lib/planejamentoMes'
 import { CAPACIDADE_KEY, STATUS_NA_FILA, carregarCapacidade, reordenarEntregas, type Capacidade } from './lib/datasEntrega'
@@ -690,6 +691,12 @@ export default function App() {
           // aparelho nunca chegaria ao outro.
           // Clientes desativados: une com o local pela ação mais nova (desativar/ativar
           // feito aqui e ainda não enviado não pode ser desfeito pelo servidor).
+          // Contratos (só sócio): o contrato gerado num aparelho aparece no outro.
+          case AGENCIA_KEY:
+          case CONTRATOS_KEY:
+            localStorage.setItem(key, value)
+            window.dispatchEvent(new Event(EVENTO_CONTRATOS))
+            break
           case DESATIVADOS_KEY: {
             const remoto = (parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}) as DesativadosStore
             const unido = mesclarDesativados(carregarDesativados(), remoto)
@@ -3161,7 +3168,7 @@ export default function App() {
       case 3:  return <KanbanTab   items={allItems} states={states} onStatusChange={setStatus} onDelete={deleteItem} onEdit={editItem} onUpdateState={updateItem} onAddItem={addItem} allClients={allClients} onSendToClient={sendToClientNow} onBulkSendToClient={handleBulkSendToClient} clientColors={clientColors} clientPhones={clientPhones} />
       case 4:  return <ProducaoTab semVisaoEquipe={!isSocio(currentUser)} items={allItems} states={states} onStatusChange={setStatus} onDelete={deleteItem} onEdit={editItem} onUpdateState={updateItem} onAddItem={addItem} onDuplicate={duplicateItem} allClients={allClients} onSendToClient={sendToClientNow} onSendToReview={handleSendToReview} onAutoDetected={handleAutoDetected} onReviewNotify={handleReviewNotify} onAppendHistory={appendHistory} boardRequest={producaoBoard} onBoardRequestDone={clearProducaoBoard} publishFolders={publishFolders} onBulkSendToClient={handleBulkSendToClient} onRemindClient={handleRemindClient} clientColors={clientColors} clientHashtags={clientHashtags} captionTemplates={captionTemplates} onSaveHashtags={setClientHashtags} onSaveTemplates={setCaptionTemplates} currentUser={currentUser} roteiros={roteiros} clientFolders={clientFolders} onUpdateRoteiro={updateRoteiro} onImportRoteiroBatch={importRoteiroBatch} onDeleteManyRoteiros={deleteManyRoteiros} onAddRoteiro={addRoteiroAndDistribute} onAddManyRoteiros={(cn, list, y, m) => addManyRoteirosAndDistribute(cn, list, y, m)} />
       case 5:  return <CalendarTab items={filteredItems} states={states} now={now} onStatusChange={setStatus} onUpdate={updateItem} onDelete={deleteItem} onEdit={editItem} onDuplicate={duplicateItem} clientColors={clientColors} clientHashtags={clientHashtags} onSaveHashtags={setClientHashtags} onReschedule={rescheduleItem} onAddItem={addItem} allClients={allClients} />
-      case 6:  return <ClientsTab  items={itensPostagem} states={states} roteiros={roteiros} clientFolders={clientFolders} clientColors={clientColors} allClients={cadastro} onAddRoteiro={addRoteiroAndDistribute} onAddManyRoteiros={addManyRoteirosAndDistribute} onBulkCreate={createAndDistributeMany} onDistributeAll={distributeAll} onStartNewMonth={startNewMonth} onAddClient={addClient} todos={{ base: CLIENTS, extras: extraClients, foraDoPainel, reativados }} podeDesativar={isSocio(currentUser) || cargoDe(currentUser) === 'social'} onDesativar={id => mudarAtivacao([id], true)} onReativar={reativarCliente} onRemoveRoteiro={removeRoteiroAndRedistribute} onRedistribute={redistributeClient} onClearDistribution={clearDistribution} onSetClientFolder={setClientFolder} onSetClientColor={setClientColor} onClientFocus={setFocusClient} onStatusChange={setStatus} onBulkSendToClient={handleBulkSendToClient} clientPhones={clientPhones} onSetClientPhone={setClientPhone} clientGroups={clientGroups} onSetClientGroup={setClientGroup} publishFolders={publishFolders} onSetPublishFolder={setPublishFolder} />
+      case 6:  return <ClientsTab  items={itensPostagem} states={states} roteiros={roteiros} clientFolders={clientFolders} clientColors={clientColors} allClients={cadastro} onAddRoteiro={addRoteiroAndDistribute} onAddManyRoteiros={addManyRoteirosAndDistribute} onBulkCreate={createAndDistributeMany} onDistributeAll={distributeAll} onStartNewMonth={startNewMonth} onAddClient={addClient} todos={{ base: CLIENTS, extras: extraClients, foraDoPainel, reativados }} podeDesativar={isSocio(currentUser) || cargoDe(currentUser) === 'social'} podeContrato={isSocio(currentUser)} onDesativar={id => mudarAtivacao([id], true)} onReativar={reativarCliente} onRemoveRoteiro={removeRoteiroAndRedistribute} onRedistribute={redistributeClient} onClearDistribution={clearDistribution} onSetClientFolder={setClientFolder} onSetClientColor={setClientColor} onClientFocus={setFocusClient} onStatusChange={setStatus} onBulkSendToClient={handleBulkSendToClient} clientPhones={clientPhones} onSetClientPhone={setClientPhone} clientGroups={clientGroups} onSetClientGroup={setClientGroup} publishFolders={publishFolders} onSetPublishFolder={setPublishFolder} />
       case 7:
         // Dashboard por cargo (2026-09-28): sócio vê a operação inteira; Social
         // Media, o Resumo sem visão de equipe; quem produz, o dashboard PRÓPRIO.

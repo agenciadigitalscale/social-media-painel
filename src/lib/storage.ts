@@ -166,6 +166,9 @@ export const SYNC_KEYS = [
   'sm_esteira_roteiros',
   // Clientes desativados (2026-11-26) — ramo próprio no applyRemoteSync (mescla pela ação mais nova).
   'sm_clientes_desativados',
+  // Contratos (2026-12-21) — só sócio; ramo próprio no applyRemoteSync.
+  'sm_contrato_agencia',
+  'sm_contratos',
 ] as const
 
 export type SyncKey = (typeof SYNC_KEYS)[number]
