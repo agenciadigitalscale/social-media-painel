@@ -12,9 +12,11 @@ import CheckIcon from '@mui/icons-material/Check'
 import { NAME_MAP } from '../lib/users'
 import { DS } from '../theme'
 import SyncAuditPanel from './SyncAuditPanel'
+import { acessoBloqueado } from '../lib/access'
 
-// Ordered list of team members for display
+// Quem tem acesso bloqueado não entra no painel, então também não aparece aqui.
 const MEMBER_ORDER = ['pradox', 'testa', 'arthur', 'robson', 'jhones', 'julio', 'kaique', 'emanuelly', 'kerges']
+  .filter(u => !acessoBloqueado(u))
 
 interface Props {
   open: boolean
