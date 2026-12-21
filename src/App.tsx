@@ -122,6 +122,8 @@ import CronogramaTab from './components/CronogramaTab'
 import EsteiraRoteirosTab from './components/EsteiraRoteirosTab'
 import UltimaPostagemTab from './components/UltimaPostagemTab'
 import HistoryIcon from '@mui/icons-material/History'
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined'
+import ContratosTab from './components/ContratosTab'
 import { ESTEIRA_ROTEIROS_KEY, EVENTO_ESTEIRA_ROTEIROS, carregarEsteira, chaveDoMes, garantirCardDoCliente, preencherMeses, arquivarDeRemovidos, salvarEsteira } from './lib/esteiraRoteiros'
 import ViewListIcon from '@mui/icons-material/ViewList'
 import Foguete from './shared/ui/Foguete'
@@ -3118,6 +3120,8 @@ export default function App() {
     // 39 — atalho para o DS Financeiro (cobranças, 2026-11-12): só sócios. Abre em aba nova
     // porque o login do Cloudflare Access não aceita moldura (X-Frame-Options: DENY).
     { label: 'Financeiro', icon: <RequestQuoteIcon />, mobileOnly: false, hidden: false, mobileHidden: false }, // 39
+    // 40 — contratos dos clientes (2026-12-21): lista, novo contrato, dados da agência. Só sócios.
+    { label: 'Contratos', icon: <DescriptionOutlinedIcon />, mobileOnly: false, hidden: false, mobileHidden: false }, // 40
   ]
 
   // Mantém os atalhos de dígito (1–9) fora das abas ocultas e das restritas
@@ -3153,7 +3157,7 @@ export default function App() {
     { key: 'clientes',  label: 'Clientes',     tabs: [6, 38, 30] },
     { key: 'equipe',    label: 'Equipe',       tabs: [12, 25, 28, 29] },
     { key: 'trafego',   label: 'Tráfego',      tabs: [34] },
-    { key: 'comercial', label: 'Comercial',    tabs: [35, 39] },
+    { key: 'comercial', label: 'Comercial',    tabs: [35, 40, 39] },
   ]
 
   // Mobile: barra inferior com 4 abas fixas; o resto vai pro menu "Mais"
@@ -3252,6 +3256,17 @@ export default function App() {
         return <PainelTrafegoTab />
       case 35:
         return <PropostaTab />
+      case 40:
+        return (
+          <ContratosTab
+            clientes={cadastro.map(c => c.name).sort((a, b) => a.localeCompare(b, 'pt-BR'))}
+            inicioDe={nome => {
+              const c = cadastro.find(x => x.name === nome)
+              const cart = carteira[nome]
+              return { segmento: cart?.segmento ?? c?.subnicho, cidade: cart?.cidade, videos: c?.reelsPerMonth, posts: c?.postsPerMonth }
+            }}
+          />
+        )
       case 39:
         return <FinanceiroAtalhoTab />
       case 38:

@@ -1257,6 +1257,10 @@ Grupos hoje: Operação `[7,22,0,4,5,9]` · Clientes `[6,30,21,23]` · Equipe `[
 > o git: `sm_contrato_agencia` (preenchido no diálogo); contratos em `sm_contratos` — as duas em `chaveSoDeSocio`,
 > `SYNC_KEYS` e ramo no `applyRemoteSync`. PDF no navegador com jsPDF carregado só no clique (`lib/contratoPdf.ts`).
 > Ao mudar o modelo, manter só tokens da lista (teste em `functions/api/_lib/__tests__/contratoModelo.test.ts`).
+> **Aba 40 "Contratos"** (`ContratosTab.tsx`, grupo Comercial, só sócio; `TODAS_AS_ABAS` = 41): lista de `sm_contratos`
+> (Abrir · Baixar PDF · Excluir), "Novo contrato" (cliente do cadastro ou nome digitado) e "Dados da agência". Abre o mesmo
+> `ContratoDialog`. **"Testar sem IA (grátis)"**: `semIA: true` no `/api/contrato` devolve o modelo-padrão inteiro sem chamar a
+> Anthropic (mesma sessão + sócio) — serve para testar dados, extenso, parcelas e PDF sem custo.
 > **Carteira ativa + finalidade (2026-12-16) — vale sobre as notas abaixo no que diverge.**
 > - **Carteira ativa = única lista dos filtros do painel.** No App, `allClients` é a carteira do mês
 >   (`clientesNaCarteira`) e `cadastro` é a lista completa (aba Clientes, contatos, nomes). Calendário e

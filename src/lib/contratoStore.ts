@@ -28,3 +28,11 @@ export function salvarContrato(cliente: string, c: ContratoSalvo): ContratosStor
   syncToCloud(CONTRATOS_KEY, store)
   return store
 }
+
+export function excluirContrato(cliente: string): ContratosStore {
+  const store = { ...carregarContratos() }
+  delete store[cliente]
+  try { localStorage.setItem(CONTRATOS_KEY, JSON.stringify(store)) } catch { /* sem armazenamento */ }
+  syncToCloud(CONTRATOS_KEY, store)
+  return store
+}

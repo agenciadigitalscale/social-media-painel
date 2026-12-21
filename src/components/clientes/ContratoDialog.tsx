@@ -59,7 +59,7 @@ function Alternar({ ligado, onChange, rotulo }: { ligado: boolean; onChange: (v:
 
 const campo = { inputLabel: { shrink: true } } as const
 
-function CamposParte({ valor, onChange, agencia }: { valor: DadosParte; onChange: (v: DadosParte) => void; agencia?: boolean }) {
+export function CamposParte({ valor, onChange, agencia }: { valor: DadosParte; onChange: (v: DadosParte) => void; agencia?: boolean }) {
   const set = (k: keyof DadosParte) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...valor, [k]: e.target.value })
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.2 }}>
