@@ -287,6 +287,10 @@ export function montarDocumento(agencia: DadosAgencia, contratante: DadosParte, 
 
 export type BlocoDoc = { tipo: 'titulo' | 'secao' | 'subsecao' | 'paragrafo'; texto: string }
 
+function ehCaixaAlta(t: string): boolean {
+  return t.length <= 160 && t === t.toLocaleUpperCase('pt-BR') && /[A-ZÀ-Ý]/.test(t)
+}
+
 export function lerDocumento(texto: string): BlocoDoc[] {
   const out: BlocoDoc[] = []
   for (const bruta of texto.replace(/\r/g, '').split('\n')) {
@@ -295,7 +299,14 @@ export function lerDocumento(texto: string): BlocoDoc[] {
     if (linha.startsWith('### ')) out.push({ tipo: 'subsecao', texto: linha.slice(4).trim() })
     else if (linha.startsWith('## ')) out.push({ tipo: 'secao', texto: linha.slice(3).trim() })
     else if (linha.startsWith('# ')) out.push({ tipo: 'titulo', texto: linha.slice(2).trim() })
-    else out.push({ tipo: 'paragrafo', texto: linha.replace(/\*\*/g, '') })
+    else {
+      // Texto colado de fora vem sem "## ": reconhece o título e as cláusulas pela forma.
+      const limpa = linha.replace(/\*\*/g, '').trim()
+      if (out.length === 0 && /^CONTRATO\b/.test(limpa) && ehCaixaAlta(limpa)) out.push({ tipo: 'titulo', texto: limpa })
+      else if (/^CL[ÁA]USULA\b/i.test(limpa) && limpa.length <= 160) out.push({ tipo: 'secao', texto: limpa })
+      else if (/^(CONTRATANTE|CONTRATAD[OA])\s*:?$/.test(limpa)) out.push({ tipo: 'secao', texto: limpa.replace(/:$/, '') })
+      else out.push({ tipo: 'paragrafo', texto: limpa })
+    }
   }
   return out
 }

@@ -89,6 +89,10 @@ describe('documento', () => {
     expect(doc).toContain('Atibaia/SP, 10 de janeiro de 2027.')
     expect(doc).toContain('CNPJ: 00.000.000/0001-00')
   })
+  it('reconhece título e cláusulas em texto colado sem marcação', () => {
+    const colado = 'CONTRATO DE PRESTAÇÃO DE SERVIÇOS\nCONTRATANTE:\nFulano.\nCLÁUSULA PRIMEIRA – DO OBJETO\n1.1. A cláusula segunda trata do preço.'
+    expect(lerDocumento(colado).map(b => b.tipo)).toEqual(['titulo', 'secao', 'paragrafo', 'secao', 'paragrafo'])
+  })
   it('pendências', () => {
     expect(pendenciasDoContrato(agencia, cliente, termos)).toEqual([])
     expect(pendenciasDoContrato(AGENCIA_VAZIA, PARTE_VAZIA, { ...termos, mensalidade: 0 })).toContain('dados da agência')

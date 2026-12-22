@@ -7,12 +7,42 @@ import { lerDocumento } from './contrato'
 
 const A4 = { w: 210, h: 297 }
 const MARGEM = 20
-const TOPO = 22
-const BASE = A4.h - 20
+const TOPO = 38
+const BASE = A4.h - 22
+const LARANJA: [number, number, number] = [255, 122, 0]
+/** Recorte da arte em /logotipo.png (1920×1080, fundo transparente). */
+const RECORTE = { x: 471, y: 325, w: 957, h: 380 }
+
+/**
+ * O "Digital" do logotipo é BRANCO (feito para fundo escuro) e sumiria no papel.
+ * Recorta a arte e pinta o branco de grafite; laranja e amarelo ficam como estão.
+ */
+async function logoParaPapel(): Promise<string | null> {
+  try {
+    const img = new Image()
+    img.src = '/logotipo.png'
+    await img.decode()
+    const c = document.createElement('canvas')
+    c.width = RECORTE.w; c.height = RECORTE.h
+    const ctx = c.getContext('2d')
+    if (!ctx) return null
+    ctx.drawImage(img, RECORTE.x, RECORTE.y, RECORTE.w, RECORTE.h, 0, 0, RECORTE.w, RECORTE.h)
+    const px = ctx.getImageData(0, 0, c.width, c.height)
+    const d = px.data
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] > 0 && d[i] > 200 && d[i + 1] > 200 && d[i + 2] > 200) { d[i] = 34; d[i + 1] = 34; d[i + 2] = 34 }
+    }
+    ctx.putImageData(px, 0, 0)
+    return c.toDataURL('image/png')
+  } catch {
+    return null
+  }
+}
 const LARGURA = A4.w - MARGEM * 2
 
 export async function baixarContratoPdf(texto: string, nomeArquivo: string): Promise<void> {
   const { jsPDF } = await import('jspdf')
+  const logo = await logoParaPapel()
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   doc.setLineHeightFactor(1.45)
   let y = TOPO
@@ -58,11 +88,21 @@ export async function baixarContratoPdf(texto: string, nomeArquivo: string): Pro
   }
 
   const total = doc.getNumberOfPages()
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(120)
+  const alturaLogo = 13
+  const larguraLogo = alturaLogo * (RECORTE.w / RECORTE.h)
   for (let p = 1; p <= total; p++) {
     doc.setPage(p)
+    if (logo) doc.addImage(logo, 'PNG', MARGEM, 10, larguraLogo, alturaLogo)
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(120)
+    doc.text('Agência Digital Scale', A4.w - MARGEM, 16, { align: 'right' })
+    doc.text('Contrato de prestação de serviços', A4.w - MARGEM, 20, { align: 'right' })
+    doc.setDrawColor(...LARANJA); doc.setLineWidth(0.6)
+    doc.line(MARGEM, 27, A4.w - MARGEM, 27)
+    doc.setDrawColor(210); doc.setLineWidth(0.2)
+    doc.line(MARGEM, A4.h - 15, A4.w - MARGEM, A4.h - 15)
     doc.text(`Página ${p} de ${total}`, A4.w / 2, A4.h - 10, { align: 'center' })
   }
+  doc.setTextColor(0)
   doc.save(nomeArquivo)
 }
 
