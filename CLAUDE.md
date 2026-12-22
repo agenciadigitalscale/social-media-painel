@@ -1261,6 +1261,13 @@ Grupos hoje: Operação `[7,22,0,4,5,9]` · Clientes `[6,30,21,23]` · Equipe `[
 > (Abrir · Baixar PDF · Excluir), "Novo contrato" (cliente do cadastro ou nome digitado) e "Dados da agência". Abre o mesmo
 > `ContratoDialog`. **"Testar sem IA (grátis)"**: `semIA: true` no `/api/contrato` devolve o modelo-padrão inteiro sem chamar a
 > Anthropic (mesma sessão + sócio) — serve para testar dados, extenso, parcelas e PDF sem custo.
+> **IA do contrato aprende (2026-12-22):** `lib/contratoAprendizado.ts` + `sm_contrato_licoes` (só sócio; SYNC_KEYS,
+> `chaveSoDeSocio`, ramo no `applyRemoteSync`). O contrato gerado pela IA guarda `original`; ao Salvar/Baixar com cláusulas
+> mudadas, o `ContratoDialog` pergunta "Ensinar à IA?" — o texto vira aprendizado SEM dado de cliente (valores voltam a token,
+> nome/CNPJ/CPF/endereço viram marcador, CPF/CNPJ/e-mail/telefone soltos são apagados). Ajuste novo da mesma cláusula substitui
+> o antigo. "Aprendizados da IA" (aba Contratos, `clientes/AprendizadosDialog.tsx`) lista, edita, apaga e aceita regra escrita à mão.
+> O `/api/contrato` recebe `licoes` (até 40, ~60 mil caracteres) e elas entram no pedido valendo MAIS que o modelo. O PDF tem o
+> logotipo no topo (o "Digital" branco é pintado de grafite no papel) e `lerDocumento` reconhece "CLÁUSULA…" sem `## `.
 > **Carteira ativa + finalidade (2026-12-16) — vale sobre as notas abaixo no que diverge.**
 > - **Carteira ativa = única lista dos filtros do painel.** No App, `allClients` é a carteira do mês
 >   (`clientesNaCarteira`) e `cadastro` é a lista completa (aba Clientes, contatos, nomes). Calendário e

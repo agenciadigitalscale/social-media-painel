@@ -61,6 +61,7 @@ import { AJUSTE_MANUAL_KEY } from './lib/designerProducao'
 import { PADRAO_KEY, EVENTO_PADRAO } from './lib/padraoEditorial'
 import { ETIQUETAS_KEY } from './lib/etiquetas'
 import { AGENCIA_KEY, CONTRATOS_KEY, EVENTO_CONTRATOS } from './lib/contrato'
+import { EVENTO_LICOES, LICOES_KEY } from './lib/contratoAprendizado'
 import { DESATIVADOS_KEY, carregarDesativados, salvarDesativados, mesclarDesativados, nomesDesativados, nomesReativados, marcarDesativado, type DesativadosStore } from './lib/clientesDesativados'
 import { PREF_MES_KEY, CARTEIRA_KEY, ORDEM_KEY, carregarCarteira } from './lib/planejamentoMes'
 import { CAPACIDADE_KEY, STATUS_NA_FILA, carregarCapacidade, reordenarEntregas, type Capacidade } from './lib/datasEntrega'
@@ -698,6 +699,10 @@ export default function App() {
           case CONTRATOS_KEY:
             localStorage.setItem(key, value)
             window.dispatchEvent(new Event(EVENTO_CONTRATOS))
+            break
+          case LICOES_KEY:
+            localStorage.setItem(key, value)
+            window.dispatchEvent(new Event(EVENTO_LICOES))
             break
           case DESATIVADOS_KEY: {
             const remoto = (parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}) as DesativadosStore

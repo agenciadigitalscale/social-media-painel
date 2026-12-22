@@ -56,6 +56,10 @@ export interface ContratoSalvo {
   /** Documento final (marcação simples), já com os valores no lugar dos tokens. */
   texto: string
   geradoEm: number
+  /** O documento como a IA entregou — é contra ele que se acham os ajustes para ensinar. */
+  original?: string
+  /** Assinatura das alterações já ensinadas (ou dispensadas), para não perguntar de novo. */
+  ensinado?: string
 }
 
 export type ContratosStore = Record<string, ContratoSalvo>

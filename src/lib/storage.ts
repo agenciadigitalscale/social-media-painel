@@ -169,6 +169,7 @@ export const SYNC_KEYS = [
   // Contratos (2026-12-21) — só sócio; ramo próprio no applyRemoteSync.
   'sm_contrato_agencia',
   'sm_contratos',
+  'sm_contrato_licoes',
 ] as const
 
 export type SyncKey = (typeof SYNC_KEYS)[number]

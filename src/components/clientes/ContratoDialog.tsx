@@ -10,7 +10,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import {
-  Alert, Box, Button, CircularProgress, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography,
+  Alert, Box, Button, Checkbox, CircularProgress, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography,
 } from '@mui/material'
 import { DS } from '../../theme'
 import { clickable } from '../../shared/a11y'
@@ -21,6 +21,11 @@ import {
 } from '../../lib/contrato'
 import { carregarAgencia, carregarContratos, salvarAgencia, salvarContrato } from '../../lib/contratoStore'
 import { baixarContratoPdf, nomeDoArquivo } from '../../lib/contratoPdf'
+import {
+  adicionarLicoes, carregarLicoes, clausulasAlteradas, licoesParaIA, salvarLicoes, semDadosDoCliente, textoDaLicao,
+} from '../../lib/contratoAprendizado'
+
+type ItemEnsinar = { titulo: string; texto: string; marcado: boolean }
 
 export interface InicioContrato {
   segmento?: string
@@ -98,6 +103,9 @@ export default function ContratoDialog({ open, cliente, inicio = {}, onClose }: 
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [baixando, setBaixando] = useState(false)
+  const [ensinar, setEnsinar] = useState<{ itens: ItemEnsinar[]; assinatura: string } | null>(null)
+  const [ensinado, setEnsinado] = useState('')
+  const [nLicoes, setNLicoes] = useState(0)
   const abortRef = useRef<AbortController | null>(null)
   const previaRef = useRef<HTMLDivElement | null>(null)
 
@@ -107,7 +115,7 @@ export default function ContratoDialog({ open, cliente, inicio = {}, onClose }: 
     setAgencia(ag)
     setVerAgencia(!ag.razaoSocial.trim() || !ag.representante.trim() || !ag.endereco.trim())
     const salvo = carregarContratos()[cliente]
-    setErro(''); setAviso(''); setPrevia('')
+    setErro(''); setAviso(''); setPrevia(''); setEnsinar(null); setEnsinado(''); setNLicoes(carregarLicoes().length)
     if (salvo) {
       setContratante(salvo.contratante); setTermos(salvo.termos); setTexto(salvo.texto); setEtapa('revisar')
     } else {
@@ -138,6 +146,7 @@ export default function ContratoDialog({ open, cliente, inicio = {}, onClose }: 
           socialMedia: termos.socialMedia, videos: termos.videos, posts: termos.posts, captacoes: termos.captacoes,
           trafego: termos.trafego, landing: termos.landing, pagamentoLanding: termos.pagamentoLanding,
           servicosExtras: termos.servicosExtras, detalhes: termos.detalhes, semIA,
+          licoes: semIA ? [] : licoesParaIA(carregarLicoes()),
         }),
       })
       if (!res.ok || !res.body) {
@@ -171,7 +180,8 @@ export default function ContratoDialog({ open, cliente, inicio = {}, onClose }: 
       if (desconhecidos.length) avisos.push(`Trechos para completar à mão: ${desconhecidos.map(d => `{{${d}}}`).join(', ')}.`)
       setAviso(avisos.join(' '))
       setTexto(doc)
-      salvarContrato(cliente, { contratante, termos, texto: doc, geradoEm: Date.now() })
+      // O "original" só existe para contrato feito pela IA: é contra ele que se acham os ajustes.
+      salvarContrato(cliente, { contratante, termos, texto: doc, geradoEm: Date.now(), original: semIA ? undefined : doc })
       setEtapa('revisar')
     } catch (e) {
       if (ctrl.signal.aborted) { setEtapa('dados'); return }
@@ -182,12 +192,45 @@ export default function ContratoDialog({ open, cliente, inicio = {}, onClose }: 
     }
   }
 
-  const salvar = () => salvarContrato(cliente, { contratante, termos, texto, geradoEm: Date.now() })
+  /** Depois de salvar: se o sócio mexeu em cláusulas do texto da IA, oferece ensinar. */
+  const oferecerEnsinar = (original: string | undefined, jaEnsinado: string | undefined) => {
+    if (!original) return
+    const alt = clausulasAlteradas(original, texto)
+    const assinatura = JSON.stringify(alt)
+    if (!alt.length || assinatura === jaEnsinado) return
+    const valores = valoresDosTokens(contratante, termos)
+    setEnsinar({
+      assinatura,
+      itens: alt.map(a => ({ titulo: a.titulo, texto: semDadosDoCliente(textoDaLicao(a), valores, { contratante, agencia }), marcado: true })),
+    })
+  }
+  const salvar = () => {
+    const atual = carregarContratos()[cliente]
+    const marca = ensinado || atual?.ensinado
+    salvarContrato(cliente, { contratante, termos, texto, geradoEm: Date.now(), original: atual?.original, ensinado: marca })
+    oferecerEnsinar(atual?.original, marca)
+  }
   const baixar = async () => {
     setBaixando(true)
     try { salvar(); await baixarContratoPdf(texto, nomeDoArquivo(cliente)) }
     catch { setErro('Não foi possível montar o PDF.') }
     finally { setBaixando(false) }
+  }
+  const fecharEnsinar = (ensinou: boolean) => {
+    if (!ensinar) return
+    if (ensinou) {
+      const novas = ensinar.itens.filter(i => i.marcado && i.texto.trim()).map(i => ({ titulo: i.titulo, texto: i.texto.trim() }))
+      if (novas.length) {
+        salvarLicoes(adicionarLicoes(carregarLicoes(), novas))
+        setNLicoes(carregarLicoes().length)
+        setAviso(`Pronto: ${novas.length === 1 ? 'a IA vai seguir este ajuste' : `a IA vai seguir estes ${novas.length} ajustes`} nos próximos contratos. Dá para ver e editar em Contratos → Aprendizados da IA.`)
+      }
+    }
+    // Ensinado ou dispensado: não pergunta de novo pelas mesmas alterações.
+    setEnsinado(ensinar.assinatura)
+    const atual = carregarContratos()[cliente]
+    if (atual) salvarContrato(cliente, { ...atual, ensinado: ensinar.assinatura })
+    setEnsinar(null)
   }
   const fechar = () => { abortRef.current?.abort(); onClose() }
 
@@ -266,6 +309,11 @@ export default function ContratoDialog({ open, cliente, inicio = {}, onClose }: 
             </Collapse>
           </Box>
 
+          {nLicoes > 0 && (
+            <Typography sx={{ fontSize: { xs: '0.7rem', xl: '0.76rem' }, color: DS.t3 }}>
+              A IA vai seguir {nLicoes === 1 ? '1 aprendizado' : `${nLicoes} aprendizados`} da agência (ajustes de contratos anteriores).
+            </Typography>
+          )}
           {pendencias.length > 0 && (
             <Typography sx={{ fontSize: { xs: '0.7rem', xl: '0.76rem' }, color: DS.amber }}>Falta: {pendencias.join(', ')}.</Typography>
           )}
@@ -311,6 +359,36 @@ export default function ContratoDialog({ open, cliente, inicio = {}, onClose }: 
           <Button variant="contained" disabled={!texto.trim() || baixando} onClick={baixar}>{baixando ? 'Montando…' : 'Baixar PDF'}</Button>
         </>)}
       </DialogActions>
+
+      <Dialog open={!!ensinar} onClose={() => fecharEnsinar(false)} maxWidth="md" fullWidth>
+        <DialogTitle sx={{ pb: 0.5 }}>
+          <Typography sx={{ fontSize: { xs: '1rem', xl: '1.1rem' }, fontWeight: 800 }}>Ensinar estes ajustes à IA?</Typography>
+          <Typography sx={{ fontSize: { xs: '0.72rem', xl: '0.78rem' }, color: DS.t2, mt: 0.3 }}>
+            Você mudou {ensinar?.itens.length === 1 ? '1 cláusula' : `${ensinar?.itens.length ?? 0} cláusulas`} do texto da IA. Os marcados viram regra para os próximos contratos.
+            Os dados deste cliente já foram trocados por marcadores — confira e ajuste o texto se precisar.
+          </Typography>
+        </DialogTitle>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pt: '12px !important' }}>
+          {ensinar?.itens.map((it, i) => (
+            <Box key={i} sx={{ border: `1px solid ${DS.border}`, borderRadius: '10px', p: 1.2, opacity: it.marcado ? 1 : 0.55 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.8 }}>
+                <Checkbox size="small" checked={it.marcado} inputProps={{ 'aria-label': `Ensinar ${it.titulo}` }}
+                  onChange={e => setEnsinar(s => s && { ...s, itens: s.itens.map((x, j) => j === i ? { ...x, marcado: e.target.checked } : x) })} />
+                <Typography sx={{ fontSize: { xs: '0.78rem', xl: '0.86rem' }, fontWeight: 700 }}>{it.titulo}</Typography>
+              </Box>
+              <TextField multiline minRows={3} maxRows={12} fullWidth value={it.texto} disabled={!it.marcado}
+                onChange={e => setEnsinar(s => s && { ...s, itens: s.itens.map((x, j) => j === i ? { ...x, texto: e.target.value } : x) })}
+                slotProps={{ htmlInput: { style: { fontSize: '0.78rem', lineHeight: 1.55 } } }} />
+            </Box>
+          ))}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
+          <Button onClick={() => fecharEnsinar(false)} sx={{ color: DS.t2 }}>Agora não</Button>
+          <Button variant="contained" disabled={!ensinar?.itens.some(i => i.marcado && i.texto.trim())} onClick={() => fecharEnsinar(true)}>
+            Ensinar à IA
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Dialog>
   )
 }

@@ -31,5 +31,17 @@ describe('pedido à IA', () => {
     expect(pedido).toContain('Landing page: sim')
     expect(pedido).toContain('Gestão de tráfego pago (Meta Ads): não')
     expect(pedido).toContain('Cobertura do aniversário em maio.')
+    expect(pedido).not.toContain('aprendizados_da_agencia')
+  })
+  it('leva os aprendizados da agência, com limite', () => {
+    const licoes = [{ titulo: 'CLÁUSULA DÉCIMA – DA MULTA', texto: 'Multa de 30%.' }, { titulo: 'x', texto: '' }, 'lixo']
+    const p = lerProjeto({ cliente: 'Padaria', prazoMeses: 6, licoes })!
+    expect(p.licoes).toEqual([{ titulo: 'CLÁUSULA DÉCIMA – DA MULTA', texto: 'Multa de 30%.' }])
+    const pedido = pedidoDoContrato(p)
+    expect(pedido).toContain('<aprendizados_da_agencia>')
+    expect(pedido).toContain('Multa de 30%.')
+    const muitas = Array.from({ length: 60 }, (_, i) => ({ titulo: `R${i}`, texto: 'a'.repeat(5000) }))
+    const q = lerProjeto({ cliente: 'Padaria', prazoMeses: 6, licoes: muitas })!
+    expect(q.licoes.length).toBe(12)
   })
 })

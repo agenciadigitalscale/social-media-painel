@@ -11,6 +11,8 @@ import ContratoDialog, { CamposParte, type InicioContrato } from './clientes/Con
 import { EVENTO_CONTRATOS, formatarReais, type DadosAgencia } from '../lib/contrato'
 import { carregarAgencia, carregarContratos, excluirContrato, salvarAgencia } from '../lib/contratoStore'
 import { baixarContratoPdf, nomeDoArquivo } from '../lib/contratoPdf'
+import AprendizadosDialog from './clientes/AprendizadosDialog'
+import { EVENTO_LICOES, carregarLicoes } from '../lib/contratoAprendizado'
 
 const dataBr = (iso: string) => { const [a, m, d] = iso.split('-'); return a && m && d ? `${d}/${m}/${a}` : '—' }
 
@@ -27,11 +29,15 @@ export default function ContratosTab({ clientes, inicioDe }: {
   const [rascunho, setRascunho] = useState<DadosAgencia>(agencia)
   const [busca, setBusca] = useState('')
   const [apagar, setApagar] = useState<string | null>(null)
+  const [verLicoes, setVerLicoes] = useState(false)
+  const [nLicoes, setNLicoes] = useState(() => carregarLicoes().length)
 
   useEffect(() => {
     const reler = () => { setContratos(carregarContratos()); setAgencia(carregarAgencia()) }
+    const relerLicoes = () => setNLicoes(carregarLicoes().length)
     window.addEventListener(EVENTO_CONTRATOS, reler)
-    return () => window.removeEventListener(EVENTO_CONTRATOS, reler)
+    window.addEventListener(EVENTO_LICOES, relerLicoes)
+    return () => { window.removeEventListener(EVENTO_CONTRATOS, reler); window.removeEventListener(EVENTO_LICOES, relerLicoes) }
   }, [])
 
   const lista = useMemo(() => {
@@ -63,6 +69,9 @@ export default function ContratosTab({ clientes, inicioDe }: {
             Gere, revise e baixe em PDF os contratos dos clientes. Só os sócios veem esta aba.
           </Typography>
         </Box>
+        <Button variant="outlined" onClick={() => setVerLicoes(true)} sx={{ ...botao, color: DS.t1, borderColor: DS.border }}>
+          Aprendizados da IA{nLicoes > 0 ? ` (${nLicoes})` : ''}
+        </Button>
         <Button variant="outlined" onClick={() => { setRascunho(agencia); setEditandoAgencia(true) }} sx={{ ...botao, color: DS.t1, borderColor: DS.border }}>
           Dados da agência
         </Button>
@@ -175,6 +184,7 @@ export default function ContratosTab({ clientes, inicioDe }: {
       </Dialog>
 
       {aberto && <ContratoDialog open cliente={aberto} inicio={inicioDe(aberto)} onClose={fecharContrato} />}
+      <AprendizadosDialog open={verLicoes} onClose={() => setVerLicoes(false)} />
     </Box>
   )
 }

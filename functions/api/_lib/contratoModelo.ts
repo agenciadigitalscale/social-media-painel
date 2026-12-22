@@ -482,6 +482,21 @@ export interface ProjetoContrato {
   pagamentoLanding: string
   servicosExtras: string
   detalhes: string
+  /** Aprendizados da agência (ajustes de contratos anteriores, já sem dado de cliente). */
+  licoes: LicaoContrato[]
+}
+
+export interface LicaoContrato { titulo: string; texto: string }
+
+function blocoDeAprendizados(licoes: LicaoContrato[]): string {
+  if (!licoes.length) return ''
+  const itens = licoes.map((l, i) => `<aprendizado n="${i + 1}" titulo="${l.titulo.replace(/"/g, "'")}">\n${l.texto.trim()}\n</aprendizado>`)
+  return `
+
+<aprendizados_da_agencia>
+A agência revisou contratos gerados antes e registrou os ajustes abaixo. Eles valem MAIS que o texto do contrato-modelo: quando um aprendizado trata de uma cláusula ou assunto, siga a redação e a regra dele, adaptando só o que depende deste projeto (serviços, quantidades). Quando o aprendizado traz uma cláusula inteira, use essa redação no lugar da do modelo. Aprendizado sobre serviço que este projeto não contrata não se aplica. Os tokens {{...}} que aparecem neles são os mesmos da lista permitida.
+${itens.join('\n')}
+</aprendizados_da_agencia>`
 }
 
 export const SISTEMA_CONTRATO = `Você é advogado(a) brasileiro(a) especialista em contratos de prestação de serviços de marketing digital e redige para a agência (o CONTRATADO). Sua tarefa é adaptar o contrato-modelo da agência a um projeto específico, produzindo as cláusulas finais prontas para assinatura.
@@ -534,7 +549,7 @@ ${p.servicosExtras.trim() || 'nenhum'}
 
 Detalhes do projeto:
 ${p.detalhes.trim() || 'nenhum detalhe adicional'}
-</projeto>
+</projeto>${blocoDeAprendizados(p.licoes)}
 
 Redija as cláusulas finais do contrato deste projeto.`
 }

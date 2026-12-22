@@ -171,6 +171,7 @@ export function chaveSoDeSocio(key: string): boolean {
     // Contratos (2026-12-21): CPF/CNPJ do cliente e da agência.
     || key === 'sm_contrato_agencia'
     || key === 'sm_contratos'
+    || key === 'sm_contrato_licoes'
 }
 
 /** Mapas `idDoCard → dado` — o isolado recebe e grava só as entradas dos cards dele. */

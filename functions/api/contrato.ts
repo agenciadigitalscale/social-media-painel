@@ -15,7 +15,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { verifySession, type SessionEnv } from './_lib/session'
 import { usuarioDaSessao } from './_lib/access-policy'
 import { isSocio } from '../../src/lib/access'
-import { MODELO_CLAUSULAS, SISTEMA_CONTRATO, pedidoDoContrato, type ProjetoContrato } from './_lib/contratoModelo'
+import { MODELO_CLAUSULAS, SISTEMA_CONTRATO, pedidoDoContrato, type LicaoContrato, type ProjetoContrato } from './_lib/contratoModelo'
 
 interface Env extends SessionEnv {
   ANTHROPIC_API_KEY?: string
@@ -54,7 +54,24 @@ export function lerProjeto(body: unknown): ProjetoContrato | null {
     pagamentoLanding: txt(b.pagamentoLanding, 500),
     servicosExtras: txt(b.servicosExtras, 4000),
     detalhes: txt(b.detalhes, 12000),
+    licoes: lerLicoes(b.licoes),
   }
+}
+
+/** Até 40 aprendizados e ~60 mil caracteres no total: o pedido não pode crescer sem limite. */
+function lerLicoes(v: unknown): LicaoContrato[] {
+  if (!Array.isArray(v)) return []
+  const out: LicaoContrato[] = []
+  let total = 0
+  for (const item of v.slice(0, 40)) {
+    if (!item || typeof item !== 'object') continue
+    const titulo = txt((item as Record<string, unknown>).titulo, 200).trim()
+    const texto = txt((item as Record<string, unknown>).texto, 8000).trim()
+    if (!texto || total + texto.length > 60000) continue
+    total += texto.length
+    out.push({ titulo: titulo || 'Regra', texto })
+  }
+  return out
 }
 
 export const onRequestPost: PagesFunction<Env> = async (ctx) => {
